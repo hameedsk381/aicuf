@@ -80,7 +80,7 @@ export default function HeroSection() {
             transition={{ duration: 0.8, delay: 0.2 }}
             className="flex justify-center items-center"
           >
-            <Carousel className="w-full h-[350px] rounded-lg shadow-lg overflow-hidden">
+            <Carousel className="w-full h-[240px] xs:h-[280px] sm:h-[320px] lg:h-[400px] rounded-lg shadow-lg overflow-hidden">
               {carouselImages.map((image, index) => (
                 <div key={index} className="relative w-full h-full">
                   <Image
