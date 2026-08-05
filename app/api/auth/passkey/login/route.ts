@@ -120,7 +120,7 @@ export async function POST(req: Request) {
 
             // Issue JWT (reuse same secret as password login)
             const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'default-secret-key');
-            const { SignJWT } = await import('jose');
+            const { SignJWT } = await import('jose/jwt/sign');
             const token = await new SignJWT({
                 id: storedCred[0].userId,
                 email,

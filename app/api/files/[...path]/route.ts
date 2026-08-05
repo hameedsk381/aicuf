@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { minioClient, BUCKET_NAME } from "@/lib/minio"
-import { jwtVerify } from "jose"
+import { jwtVerify } from "jose/jwt/verify"
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "default-secret-key")
 

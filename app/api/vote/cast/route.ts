@@ -7,7 +7,7 @@ import { sanitizeInput } from "@/lib/sanitize"
 export async function POST(req: NextRequest) {
   try {
     const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'default-secret-key')
-    const { jwtVerify } = await import('jose')
+    const { jwtVerify } = await import('jose/jwt/verify')
     const token = req.cookies.get('voterToken')?.value
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authentication required' }, { status: 401 })

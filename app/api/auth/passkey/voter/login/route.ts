@@ -116,7 +116,7 @@ export async function POST(req: Request) {
       await db.update(schema.voterPasskeyCredentials).set({ counter: newCounter }).where(eq(schema.voterPasskeyCredentials.id, stored[0].id))
 
       const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'default-secret-key')
-      const { SignJWT } = await import('jose')
+      const { SignJWT } = await import('jose/jwt/sign')
       const token = await new SignJWT({ id: voter.id, voterId })
         .setProtectedHeader({ alg: 'HS256' })
         .setExpirationTime('24h')

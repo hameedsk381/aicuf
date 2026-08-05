@@ -3,7 +3,7 @@ import { db } from "@/lib/db"
 import { registrations } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import bcrypt from "bcryptjs"
-import { SignJWT } from "jose"
+import { SignJWT } from "jose/jwt/sign"
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "default-secret-key")
 
