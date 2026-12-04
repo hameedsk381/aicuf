@@ -51,14 +51,14 @@ export default function GalleryPreview() {
   ]
 
   return (
-    <section id="gallery" className="w-full py-20 md:py-32 bg-blue-50">
-      <div className="container px-4 md:px-6">
+    <section id="gallery" className="w-full site-section bg-blue-50">
+      <div className="site-container">
         <motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
           variants={fadeInUp}
-          className="flex flex-col items-center justify-center space-y-4 text-center mb-16"
+          className="flex flex-col items-center justify-center space-y-4 text-center site-heading-spacing"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -66,8 +66,8 @@ export default function GalleryPreview() {
               <span className="text-sm font-light text-primary">Our Activities</span>
               <div className="h-1 w-12 bg-primary"></div>
             </div>
-            <h2 className="text-3xl font-light tracking-tighter sm:text-4xl text-maroon">Gallery</h2>
-            <p className="max-w-[700px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-extralight">
+            <h2 className="site-section-title font-light tracking-tighter text-maroon">Gallery</h2>
+            <p className="site-lead mx-auto text-muted-foreground">
               Glimpses of our activities and events.
             </p>
           </div>
@@ -98,7 +98,7 @@ export default function GalleryPreview() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="flex justify-center mt-12"
+          className="flex justify-center mt-6 md:mt-9"
         >
           <Link href="/gallery">
             <Button variant="outline" className="rounded-none border-primary hover:bg-blue-50 text-primary">

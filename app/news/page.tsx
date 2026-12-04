@@ -34,8 +34,8 @@ export default async function NewsPage() {
           description="Stay informed about our latest activities, initiatives, and impact in the community."
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
             <SectionHeader
               title="Latest News"
               description="Recent updates from APTSAICUF"
@@ -57,7 +57,7 @@ export default async function NewsPage() {
                     key={article.id}
                     className="group relative overflow-hidden rounded-lg border border-primary/10 transition-all hover:border-primary/30 hover:shadow-lg"
                   >
-                    <div className="relative h-48 overflow-hidden">
+                    <div className="relative aspect-[16/10] overflow-hidden">
                       <Image
                         src={article.image || "/carousel-image-1.jpeg"}
                         alt={article.title}
@@ -71,7 +71,7 @@ export default async function NewsPage() {
                       </div>
                     </div>
 
-                    <div className="p-6">
+                    <div className="site-card-padding">
                       <div className="flex items-center gap-4 text-xs text-muted-foreground mb-3">
                         <div className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />

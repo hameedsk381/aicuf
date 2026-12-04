@@ -5,10 +5,10 @@ import { siteConfig } from "@/lib/config"
 
 export default function Footer() {
   return (
-    <footer className="w-full border-t py-8 bg-white" role="contentinfo">
-      <div className="container px-4 md:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
-          <div className="flex flex-col gap-4">
+    <footer className="w-full border-t py-8 sm:py-10 bg-white" role="contentinfo">
+      <div className="site-container">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8 mb-6 sm:mb-8">
+          <div className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
               <Image
                 src="/aicuf-centennial-logo.png"
@@ -24,12 +24,12 @@ export default function Footer() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
             <h3 className="text-sm font-semibold text-maroon">Contact Us</h3>
             <div className="flex flex-col gap-2">
               <a href={`mailto:${siteConfig.contact.email}`} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors">
                 <Mail className="h-4 w-4" />
-                <span>{siteConfig.contact.email}</span>
+                <span className="min-w-0 break-words">{siteConfig.contact.email}</span>
               </a>
               <a href={`tel:${siteConfig.contact.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors">
                 <Phone className="h-4 w-4" />
@@ -38,7 +38,7 @@ export default function Footer() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
             <h3 className="text-sm font-semibold text-maroon">Follow Us</h3>
             <div className="flex gap-4">
               <a 
@@ -63,11 +63,11 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-8 border-t">
-          <p className="text-center text-sm leading-loose text-muted-foreground md:text-left font-extralight">
+        <div className="flex flex-col xl:flex-row items-center justify-between gap-3 pt-5 sm:pt-6 border-t">
+          <p className="text-center text-sm leading-relaxed text-muted-foreground xl:text-left font-extralight">
             © {new Date().getFullYear()} Andhra-Telangana All India Catholic University Federation. All rights reserved.
           </p>
-          <div className="flex gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center xl:justify-end">
             <Link
               href="/privacy-policy"
               className="text-sm text-muted-foreground hover:text-primary transition-colors font-extralight"

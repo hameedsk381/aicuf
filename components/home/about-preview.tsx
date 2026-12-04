@@ -26,14 +26,14 @@ export default function AboutPreview() {
   }
 
   return (
-    <section id="about" className="w-full py-20 md:py-32 bg-white">
-      <div className="container px-4 md:px-6">
+    <section id="about" className="w-full site-section overflow-clip bg-white">
+      <div className="site-container">
         <motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
           variants={fadeInUp}
-          className="flex flex-col items-center justify-center space-y-4 text-center mb-12"
+          className="flex flex-col items-center justify-center space-y-4 text-center site-heading-spacing"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -41,14 +41,14 @@ export default function AboutPreview() {
               <span className="text-sm font-semibold text-primary uppercase tracking-wider">Our Story</span>
               <div className="h-1 w-12 bg-primary/20"></div>
             </div>
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl text-maroon">About APTSAICUF</h2>
-            <p className="max-w-[700px] text-muted-foreground text-lg md:text-xl leading-relaxed">
+            <h2 className="site-section-title font-bold tracking-tight text-maroon">About APTSAICUF</h2>
+            <p className="site-lead mx-auto text-muted-foreground">
               The Andhra-Telangana All India Catholic University Federation (APTSAICUF) is a movement of university
               students committed to creating a more just society.
             </p>
           </div>
         </motion.div>
-        <div className="mx-auto grid max-w-5xl items-center gap-8 py-12 lg:grid-cols-2 lg:gap-16">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}

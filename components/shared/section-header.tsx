@@ -32,18 +32,18 @@ export default function SectionHeader({
   }
 
   return (
-    <div className={`flex flex-col ${alignClass[align]} justify-center space-y-4 mb-12`}>
-      <div className="space-y-2">
+    <div className={`flex flex-col ${alignClass[align]} site-heading-spacing`}>
+      <div className={`flex min-w-0 flex-col gap-2.5 ${alignClass[align]}`}>
         {subtitle && (
-          <div className="flex items-center gap-2 mb-4">
-            {align !== "right" && <div className="h-1 w-12 bg-primary"></div>}
+          <div className="flex items-center gap-2">
+            {align !== "right" && <div className="h-0.5 w-6 sm:w-9 bg-primary"></div>}
             <span className={`text-sm font-light ${subtitleColorClass[subtitleColor]}`}>{subtitle}</span>
-            {align !== "left" && <div className="h-1 w-12 bg-primary"></div>}
+            {align !== "left" && <div className="h-0.5 w-6 sm:w-9 bg-primary"></div>}
           </div>
         )}
-        <h2 className={`text-3xl font-light tracking-tighter sm:text-4xl ${titleColorClass[titleColor]}`}>{title}</h2>
+        <h2 className={`site-section-title font-light tracking-tight ${titleColorClass[titleColor]}`}>{title}</h2>
         {description && (
-          <p className="max-w-[700px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-extralight">
+          <p className="site-lead text-muted-foreground">
             {description}
           </p>
         )}

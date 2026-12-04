@@ -20,8 +20,8 @@ export default function NominationPage() {
           description="Submit your nomination for leadership positions"
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6 max-w-4xl mx-auto">
+        <section className="w-full site-section bg-white">
+          <div className="site-container max-w-4xl mx-auto">
             <NominationForm />
           </div>
         </section>

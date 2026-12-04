@@ -37,14 +37,14 @@ export default function EventsPreview() {
   ]
 
   return (
-    <section id="events" className="w-full py-20 md:py-32 bg-blue-50">
-      <div className="container px-4 md:px-6">
+    <section id="events" className="w-full site-section bg-blue-50">
+      <div className="site-container">
         <motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
           variants={fadeInUp}
-          className="flex flex-col items-center justify-center space-y-4 text-center mb-16"
+          className="flex flex-col items-center justify-center space-y-4 text-center site-heading-spacing"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -52,13 +52,13 @@ export default function EventsPreview() {
               <span className="text-sm font-light text-maroon">Join Us</span>
               <div className="h-1 w-12 bg-maroon"></div>
             </div>
-            <h2 className="text-3xl font-light tracking-tighter sm:text-4xl text-maroon">Upcoming Events</h2>
-            <p className="max-w-[700px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-extralight">
+            <h2 className="site-section-title font-light tracking-tighter text-maroon">Upcoming Events</h2>
+            <p className="site-lead mx-auto text-muted-foreground">
               Join us for these upcoming events and activities.
             </p>
           </div>
         </motion.div>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2 lg:grid-cols-3">
           {events.map((event, index) => (
             <motion.div
               key={event.title}
@@ -67,7 +67,7 @@ export default function EventsPreview() {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
               whileHover={{ y: -5 }}
-              className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm"
+              className="group relative overflow-hidden border border-primary/10 site-card-padding transition-all hover:border-primary/30 hover:shadow-sm"
             >
               <div className="flex items-center gap-4 mb-4">
                 <Calendar className="h-5 w-5 text-primary" />
@@ -92,7 +92,7 @@ export default function EventsPreview() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="flex justify-center mt-12"
+          className="flex justify-center mt-6 md:mt-9"
         >
           <Link href="/events">
             <Button variant="outline" className="rounded-none border-primary hover:bg-blue-50 text-primary">

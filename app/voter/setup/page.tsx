@@ -30,7 +30,7 @@ export default function VoterSetup() {
   }
 
   return (
-    <main className="container max-w-xl space-y-4 py-12" id="main-content">
+    <main className="site-container max-w-xl space-y-4 py-12" id="main-content">
       <h1 className="text-3xl font-semibold text-maroon">Voter passkey setup</h1>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {voterId ? <VoterPasskeySetup voterId={voterId} /> :

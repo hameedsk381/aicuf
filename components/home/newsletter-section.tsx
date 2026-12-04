@@ -41,8 +41,8 @@ export default function NewsletterSection() {
     }
   }
   return (
-    <section className="w-full py-20 md:py-32 bg-blue-50">
-      <div className="container grid items-center justify-center gap-4 px-4 text-center md:px-6">
+    <section className="w-full site-section bg-blue-50">
+      <div className="site-container grid grid-cols-1 items-center gap-4 text-center">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -50,8 +50,8 @@ export default function NewsletterSection() {
           transition={{ duration: 0.6 }}
           className="space-y-3"
         >
-          <h2 className="text-3xl font-light tracking-tighter md:text-4xl/tight text-maroon">Stay Updated</h2>
-          <p className="mx-auto max-w-[600px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-extralight">
+          <h2 className="site-section-title font-light tracking-tighter text-maroon">Stay Updated</h2>
+          <p className="site-lead mx-auto text-muted-foreground">
             Subscribe to our newsletter to receive updates on our activities and events.
           </p>
         </motion.div>
@@ -70,12 +70,12 @@ export default function NewsletterSection() {
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={isSubmitting}
-              className="flex h-10 w-full rounded-none border border-gray-200 bg-white px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0 disabled:opacity-50"
+              className="flex h-11 w-full min-w-0 md:h-10 rounded-none border border-gray-200 bg-white px-3 py-2 text-base md:text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0 disabled:opacity-50"
             />
             <Button 
               type="submit" 
               disabled={isSubmitting}
-              className="rounded-none bg-maroon hover:bg-maroon/90 text-white"
+              className="h-11 shrink-0 rounded-none bg-maroon hover:bg-maroon/90 text-white md:h-10"
             >
               {isSubmitting ? "..." : "Subscribe"}
             </Button>

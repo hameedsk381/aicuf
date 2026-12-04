@@ -17,7 +17,7 @@ export default function DashboardPage() {
     }
 
     return (
-        <div className="container py-10">
+        <div className="site-container py-10">
             <div className="flex justify-between items-center mb-8">
                 <h1 className="text-3xl font-bold">Member Dashboard</h1>
                 <Button variant="outline" onClick={handleLogout}>

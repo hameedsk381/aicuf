@@ -12,7 +12,7 @@ export default async function NewsArticle({ params }: { params: { slug: string }
   return (
     <>
       <Header />
-      <main id="main-content" className="container max-w-3xl py-12">
+      <main id="main-content" className="site-container max-w-3xl py-12">
         <Link href="/news" className="underline">All news</Link>
         <h1 className="mt-5 text-3xl font-semibold text-maroon">{article.title}</h1>
         <p className="mt-2 text-muted-foreground"><time dateTime={article.date}>{article.date}</time> {article.author}</p>

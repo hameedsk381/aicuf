@@ -17,8 +17,8 @@ export default function CookiesPage() {
           description="How we use cookies and similar technologies"
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6 max-w-4xl">
+        <section className="w-full site-section bg-white">
+          <div className="site-container max-w-4xl">
             <div className="space-y-8 text-muted-foreground font-extralight">
               <div>
                 <h2 className="text-2xl font-light text-maroon mb-4">What Are Cookies?</h2>

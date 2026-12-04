@@ -21,6 +21,14 @@ export default function Header() {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
+  useEffect(() => {
+    if (!isMenuOpen) return
+    const desktop = window.matchMedia("(min-width: 1024px)")
+    const closeAtDesktop = () => { if (desktop.matches) setIsMenuOpen(false) }
+    desktop.addEventListener("change", closeAtDesktop)
+    return () => desktop.removeEventListener("change", closeAtDesktop)
+  }, [isMenuOpen])
+
   const navVariants = {
     hidden: { opacity: 0, y: -20 },
     visible: {
@@ -55,7 +63,7 @@ export default function Header() {
           }`}
         role="banner"
       >
-        <div className="container flex h-16 items-center justify-between">
+        <div className="site-container flex h-16 lg:h-[4.5rem] items-center justify-between">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -71,7 +79,7 @@ export default function Header() {
                   height={40}
                   className="rounded-full"
                 />
-                <span className="text-xl font-light tracking-tight text-maroon">APTSAICUF</span>
+                <span className="text-lg font-light tracking-tight text-maroon sm:text-xl">APTSAICUF</span>
               </div>
             </Link>
           </motion.div>
@@ -79,7 +87,7 @@ export default function Header() {
             variants={navVariants}
             initial="hidden"
             animate="visible"
-            className="hidden lg:flex gap-8 items-center"
+            className="hidden lg:flex gap-4 xl:gap-7 items-center"
             role="navigation"
             aria-label="Main navigation"
           >
@@ -102,18 +110,16 @@ export default function Header() {
               </motion.div>
             ))}
             <motion.div variants={itemVariants}>
-              <Link href="/register">
-                <Button className="h-9 px-6 bg-maroon hover:bg-maroon/90 text-white rounded-full">
-                  Join Us
-                </Button>
-              </Link>
+              <Button asChild className="h-10 px-5 bg-maroon hover:bg-maroon/90 text-white rounded-full">
+                <Link href="/register">Join Us</Link>
+              </Button>
             </motion.div>
           </motion.nav>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden text-maroon"
+              className="lg:hidden text-maroon"
               onClick={() => setIsMenuOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={isMenuOpen}

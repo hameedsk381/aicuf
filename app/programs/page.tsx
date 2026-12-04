@@ -30,9 +30,9 @@ export default function ProgramsPage() {
           description="Discover the various programs and initiatives we offer to empower students and create social change."
         />
 
-        <section id="leadership" className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+        <section id="leadership" className="w-full site-section bg-white">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12 items-center">
               <div>
                 <SectionHeader
                   title="Leadership Training"
@@ -76,23 +76,23 @@ export default function ProgramsPage() {
                   alt="APTSAICUF Leadership Training"
                   width={600}
                   height={400}
-                  className="rounded-lg object-cover shadow-lg"
+                  className="h-auto w-full rounded-lg object-cover shadow-lg"
                 />
               </div>
             </div>
           </div>
         </section>
 
-        <section id="social-service" className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+        <section id="social-service" className="w-full site-section bg-blue-50">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12 items-center">
               <div className="order-2 lg:order-1 relative">
                 <Image
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202025-05-18%20at%204.58.1-laM6KEOcXevAzwId6tbkOQDE3y0KMn.jpeg"
                   alt="APTSAICUF Social Service"
                   width={600}
                   height={400}
-                  className="rounded-lg object-cover shadow-lg"
+                  className="h-auto w-full rounded-lg object-cover shadow-lg"
                 />
               </div>
               <div className="order-1 lg:order-2">
@@ -135,9 +135,9 @@ export default function ProgramsPage() {
           </div>
         </section>
 
-        <section id="faith-formation" className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+        <section id="faith-formation" className="w-full site-section bg-white">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12 items-center">
               <div>
                 <SectionHeader
                   title="Faith Formation"
@@ -180,21 +180,21 @@ export default function ProgramsPage() {
                   alt="APTSAICUF Faith Formation"
                   width={600}
                   height={400}
-                  className="rounded-lg object-cover shadow-lg"
+                  className="h-auto w-full rounded-lg object-cover shadow-lg"
                 />
               </div>
             </div>
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-blue-50">
+          <div className="site-container">
             <SectionHeader
               title="Upcoming Program Events"
               description="Join us for these upcoming program activities"
               subtitle="Get Involved"
             />
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2 lg:grid-cols-3">
               <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
                 <div className="flex items-center gap-4 mb-4">
                   <Calendar className="h-5 w-5 text-primary" />

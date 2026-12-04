@@ -21,9 +21,9 @@ export default function AboutPage() {
           description="Learn about our history, mission, and the impact we've made over the years."
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12 items-center">
               <div>
                 <SectionHeader
                   title="Our Story"
@@ -61,8 +61,8 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-blue-50">
+          <div className="site-container">
             <SectionHeader
               title="Our History"
               description="The journey of APTSAICUF in Andhra Pradesh and Telangana reflects the changing tides of Indian society."
@@ -71,10 +71,10 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
             <SectionHeader title="Our Values" subtitle="What We Stand For" />
-            <div className="grid gap-8 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-3">
               <div className="p-6 border-t border-primary/20">
                 <h3 className="text-xl font-light mb-3 text-maroon">Faith</h3>
                 <p className="text-muted-foreground font-extralight">
@@ -100,10 +100,10 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-blue-50">
+          <div className="site-container">
             <SectionHeader title="Our Campus Presence" subtitle="AICUF Across Campuses" />
-            <div className="grid gap-8 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2">
               <div className="relative overflow-hidden rounded-lg">
                 <Image
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202025-05-1%20at%204.58.35%20PM-Jr1kSptdYDYsgj17H7qYHTI1yVDvUB.jpeg"

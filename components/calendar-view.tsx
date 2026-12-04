@@ -61,7 +61,7 @@ export default function CalendarView({ events, onEventClick }: CalendarViewProps
 
   return (
     <div className="bg-white border border-primary/10 rounded-lg overflow-hidden">
-      <div className="flex items-center justify-between p-4 bg-blue-50 border-b border-primary/10">
+      <div className="flex items-center justify-between gap-1 p-2 sm:p-4 bg-blue-50 border-b border-primary/10">
         <Button
           variant="ghost"
           size="icon"
@@ -71,7 +71,7 @@ export default function CalendarView({ events, onEventClick }: CalendarViewProps
         >
           <ChevronLeft className="h-5 w-5 text-primary" />
         </Button>
-        <h3 className="text-lg font-light text-maroon">
+        <h3 className="text-base font-medium text-maroon sm:text-lg">
           {monthNames[month]} {year}
         </h3>
         <Button
@@ -89,14 +89,14 @@ export default function CalendarView({ events, onEventClick }: CalendarViewProps
         {dayNames.map(day => (
           <div
             key={day}
-            className="bg-blue-50 p-2 text-center text-xs font-semibold text-muted-foreground"
+            className="bg-blue-50 px-0.5 py-2 text-center text-[11px] sm:text-xs font-semibold text-muted-foreground"
           >
             {day}
           </div>
         ))}
 
         {Array.from({ length: startDayOfWeek }).map((_, index) => (
-          <div key={`empty-${index}`} className="bg-gray-50 p-2 min-h-[80px] md:min-h-[100px]" />
+          <div key={`empty-${index}`} className="bg-gray-50 min-h-14 p-1 sm:min-h-[80px] sm:p-2 md:min-h-[100px]" />
         ))}
 
         {Array.from({ length: daysInMonth }).map((_, index) => {
@@ -107,14 +107,14 @@ export default function CalendarView({ events, onEventClick }: CalendarViewProps
           return (
             <div
               key={day}
-              className={`bg-white p-2 min-h-[80px] md:min-h-[100px] border-l border-t border-gray-100 ${
+              className={`bg-white min-h-14 p-1 sm:min-h-[80px] sm:p-2 md:min-h-[100px] border-l border-t border-gray-100 ${
                 isTodayDate ? 'bg-primary/5' : ''
               }`}
             >
               <div
-                className={`text-sm font-light mb-1 ${
+                className={`text-xs sm:text-sm font-light mb-1 ${
                   isTodayDate
-                    ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-maroon text-white'
+                    ? 'inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-maroon text-white'
                     : 'text-muted-foreground'
                 }`}
               >
@@ -125,7 +125,7 @@ export default function CalendarView({ events, onEventClick }: CalendarViewProps
                   <div
                     key={idx}
                     onClick={() => onEventClick?.(event)}
-                    className="text-xs p-1 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer transition-colors truncate"
+                    className="px-0.5 py-1 text-[10px] sm:p-1 sm:text-xs rounded bg-primary/10 hover:bg-primary/20 cursor-pointer transition-colors truncate"
                     title={event.title}
                   >
                     <div className="font-medium text-primary truncate">{event.title}</div>
@@ -138,7 +138,7 @@ export default function CalendarView({ events, onEventClick }: CalendarViewProps
       </div>
 
       <div className="p-4 bg-blue-50 border-t border-primary/10">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded bg-primary/10"></div>
             <span>Event Day</span>

@@ -22,9 +22,9 @@ export default function ContactPage() {
           description="Get in touch with us for more information about APTSAICUF and how you can get involved."
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12">
               <div className="flex flex-col justify-center space-y-6">
                 <SectionHeader
                   title="Get in Touch"
@@ -156,14 +156,14 @@ export default function ContactPage() {
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-blue-50">
+          <div className="site-container">
             <SectionHeader
               title="Regional Offices"
               description="Contact our regional offices for local information and support"
               subtitle="Local Contacts"
             />
-            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2 lg:grid-cols-3">
               <div className="p-6 border border-primary/10 hover:border-primary/30 hover:shadow-sm transition-all">
                 <h3 className="text-xl font-light mb-3 text-maroon">Hyderabad Office</h3>
                 <div className="space-y-3">

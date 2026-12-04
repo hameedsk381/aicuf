@@ -21,9 +21,9 @@ export default function MissionPage() {
           description="Empowering students to be agents of social change through faith, justice, and leadership."
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12 items-center">
               <div>
                 <SectionHeader
                   title="Our Mission"
@@ -66,23 +66,23 @@ export default function MissionPage() {
                   alt="AICUF Anti-Drug Campaign"
                   width={600}
                   height={400}
-                  className="rounded-lg object-cover shadow-lg"
+                  className="h-auto w-full rounded-lg object-cover shadow-lg"
                 />
               </div>
             </div>
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center">
+        <section className="w-full site-section bg-blue-50">
+          <div className="site-container">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12 items-center">
               <div className="order-2 lg:order-1 relative">
                 <Image
                   src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202025-05-18%20at%204.58.08%20PM-jEtMoapURWvv8VFzvHmhIQkMrXDzcH.jpeg"
                   alt="AICUF Cultural Performance"
                   width={600}
                   height={400}
-                  className="rounded-lg object-cover shadow-lg"
+                  className="h-auto w-full rounded-lg object-cover shadow-lg"
                 />
               </div>
               <div className="order-1 lg:order-2">
@@ -125,14 +125,14 @@ export default function MissionPage() {
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
             <SectionHeader
               title="Our Approach"
               description="How we work to achieve our mission and vision"
               subtitle="Our Methodology"
             />
-            <div className="grid gap-8 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-3">
               <div className="p-6 border-t border-primary/20">
                 <h3 className="text-xl font-light mb-3 text-maroon">See</h3>
                 <p className="text-muted-foreground font-extralight">

@@ -126,8 +126,8 @@ export default function GalleryPage() {
       <main className="flex-1">
         <PageHeader title="Photo Gallery" description="Glimpses of our activities and events over the years." />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
             <SectionHeader
               title="Recent Activities"
               description="Photos from our most recent events and initiatives"
@@ -159,9 +159,9 @@ export default function GalleryPage() {
         {categories.map((category) => (
           <section
             key={category.id}
-            className={`w-full py-12 md:py-20 ${category.id === "social" ? "bg-blue-50" : "bg-white"}`}
+            className={`w-full site-section ${category.id === "social" ? "bg-blue-50" : "bg-white"}`}
           >
-            <div className="container px-4 md:px-6">
+            <div className="site-container">
               <SectionHeader title={category.title} description={category.description} subtitle="APTSAICUF in Action" />
               <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
                 {[1, 2, 3, 4].map((num) => (

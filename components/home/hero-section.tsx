@@ -33,25 +33,25 @@ export default function HeroSection() {
   ]
 
   return (
-    <section className="w-full py-14 md:py-24 lg:py-32 overflow-hidden bg-gradient-to-b from-blue-50 to-white">
-      <div className="container px-4 md:px-6">
-        <div className="grid gap-6 lg:grid-cols-[1fr_500px] lg:gap-12 xl:grid-cols-[1fr_600px]">
+    <section className="w-full site-hero-band overflow-hidden bg-gradient-to-b from-blue-50 to-white">
+      <div className="site-container">
+        <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
           <motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
             variants={fadeInUp}
-            className="flex flex-col justify-center space-y-6 sm:space-y-8"
+            className="flex min-w-0 flex-col justify-center space-y-5 sm:space-y-7"
           >
             <div className="space-y-4">
               <div className="inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium text-maroon bg-red-50 w-fit">
                 <span className="flex h-2 w-2 rounded-full bg-maroon mr-2"></span>
                 Celebrating 100 Years
               </div>
-              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl xl:text-6xl/none text-foreground">
+              <h1 className="site-hero-title font-bold tracking-tight text-foreground">
                 Andhra-Telangana <span className="text-maroon">All India Catholic University Federation</span>
               </h1>
-              <p className="max-w-[600px] text-muted-foreground text-lg md:text-xl leading-relaxed">
+              <p className="site-lead text-muted-foreground">
                 Empowering Catholic students to be agents of social change through faith, justice, and leadership since 1924.
               </p>
             </div>
@@ -76,13 +76,13 @@ export default function HeroSection() {
             </motion.div>
           </motion.div>
           <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, delay: 0.2 }}
-            className="flex justify-center items-center"
+            className="min-w-0 flex justify-center items-center"
           >
-            <Carousel className="w-full h-[240px] xs:h-[280px] sm:h-[320px] lg:h-[400px] rounded-lg shadow-lg overflow-hidden">
+            <Carousel className="w-full h-[clamp(12rem,35vw,25rem)] rounded-lg shadow-lg overflow-hidden">
               {carouselImages.map((image, index) => (
                 <div key={index} className="relative w-full h-full">
                   <Image

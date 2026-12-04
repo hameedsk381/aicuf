@@ -46,14 +46,14 @@ export default function ProgramsPreview() {
   ]
 
   return (
-    <section id="programs" className="w-full py-20 md:py-32 bg-white">
-      <div className="container px-4 md:px-6">
+    <section id="programs" className="w-full site-section bg-white">
+      <div className="site-container">
         <motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
           variants={fadeInUp}
-          className="flex flex-col items-center justify-center space-y-4 text-center mb-16"
+          className="flex flex-col items-center justify-center space-y-4 text-center site-heading-spacing"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -61,14 +61,14 @@ export default function ProgramsPreview() {
               <span className="text-sm font-light text-primary">What We Do</span>
               <div className="h-1 w-12 bg-primary"></div>
             </div>
-            <h2 className="text-3xl font-light tracking-tighter sm:text-4xl text-maroon">Our Programs</h2>
-            <p className="max-w-[700px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-extralight">
+            <h2 className="site-section-title font-light tracking-tighter text-maroon">Our Programs</h2>
+            <p className="site-lead mx-auto text-muted-foreground">
               APTSAICUF offers a variety of programs to help students develop their leadership skills and engage with
               social issues.
             </p>
           </div>
         </motion.div>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-3">
           {programs.map((program, index) => (
             <motion.div
               key={program.title}
@@ -79,7 +79,7 @@ export default function ProgramsPreview() {
               whileHover={{ y: -5 }}
               className="group relative overflow-hidden rounded-lg border border-primary/10 transition-all"
             >
-              <div className="relative h-48 w-full overflow-hidden">
+              <div className="relative aspect-[16/10] w-full overflow-hidden">
                 <Image
                   src={program.image || "/placeholder.svg"}
                   alt={program.title}
@@ -89,7 +89,7 @@ export default function ProgramsPreview() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
               </div>
-              <div className="p-6">
+              <div className="site-card-padding">
                 {program.icon}
                 <h3 className="text-xl font-light mb-2 text-maroon">{program.title}</h3>
                 <p className="text-muted-foreground font-extralight">{program.description}</p>
@@ -108,7 +108,7 @@ export default function ProgramsPreview() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="flex justify-center mt-12"
+          className="flex justify-center mt-6 md:mt-9"
         >
           <Link href="/programs">
             <Button variant="outline" className="rounded-none border-primary hover:bg-blue-50 text-primary">

@@ -19,8 +19,8 @@ export default function RegisterPage() {
           description="Apply for membership or leadership position and be part of our movement for social change."
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6 max-w-4xl mx-auto">
+        <section className="w-full site-section bg-white">
+          <div className="site-container max-w-4xl mx-auto">
             <RegistrationForm />
           </div>
         </section>

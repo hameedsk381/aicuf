@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button"
 
 export default function ContactPreview() {
   return (
-    <section id="contact" className="w-full py-20 md:py-32 bg-white">
-      <div className="container px-4 md:px-6">
-        <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+    <section id="contact" className="w-full site-section bg-white">
+      <div className="site-container">
+        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-12">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -22,7 +22,7 @@ export default function ContactPreview() {
                 <div className="h-1 w-12 bg-maroon"></div>
                 <span className="text-sm font-light text-maroon">Get in Touch</span>
               </div>
-              <h2 className="text-3xl font-light tracking-tighter sm:text-4xl text-maroon">Contact Us</h2>
+              <h2 className="site-section-title font-light tracking-tighter text-maroon">Contact Us</h2>
               <p className="text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed font-extralight">
                 Get in touch with us for more information about APTSAICUF and how you can get involved.
               </p>

@@ -68,7 +68,7 @@ export default function ContactForm() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.6, delay: 0.2 }}
-      className="rounded-none border border-primary/10 bg-white p-8 shadow-sm"
+      className="rounded-none border border-primary/10 bg-white site-card-padding shadow-sm"
     >
       <h3 className="text-xl font-light mb-6 text-maroon">Send us a message</h3>
 
@@ -84,7 +84,7 @@ export default function ContactForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:gap-5">
         <div className="grid gap-2">
           <label htmlFor="name" className="text-sm font-light leading-none">
             Name
@@ -92,7 +92,7 @@ export default function ContactForm() {
           <input
             {...register("name")}
             id="name"
-            className="flex h-10 w-full rounded-none border border-gray-200 bg-white px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
+            className="flex h-11 w-full md:h-10 rounded-none border border-gray-200 bg-white px-3 py-2 text-base md:text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
             placeholder="Enter your name"
           />
           {errors.name && (
@@ -108,7 +108,7 @@ export default function ContactForm() {
             {...register("email")}
             id="email"
             type="email"
-            className="flex h-10 w-full rounded-none border border-gray-200 bg-white px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
+            className="flex h-11 w-full md:h-10 rounded-none border border-gray-200 bg-white px-3 py-2 text-base md:text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
             placeholder="Enter your email"
           />
           {errors.email && (
@@ -123,7 +123,7 @@ export default function ContactForm() {
           <input
             {...register("subject")}
             id="subject"
-            className="flex h-10 w-full rounded-none border border-gray-200 bg-white px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
+            className="flex h-11 w-full md:h-10 rounded-none border border-gray-200 bg-white px-3 py-2 text-base md:text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
             placeholder="Enter subject"
           />
           {errors.subject && (
@@ -138,7 +138,7 @@ export default function ContactForm() {
           <textarea
             {...register("message")}
             id="message"
-            className="flex min-h-[120px] w-full rounded-none border border-gray-200 bg-white px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
+            className="flex min-h-[120px] w-full rounded-none border border-gray-200 bg-white px-3 py-2 text-base md:text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-0"
             placeholder="Enter your message"
           />
           {errors.message && (

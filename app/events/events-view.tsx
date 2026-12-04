@@ -69,11 +69,10 @@ export default function EventsView({ allEvents }: { allEvents: Event[] }) {
           description="Join us for these upcoming events and activities to get involved with APTSAICUF."
         />
 
-        <section className="w-full py-12 md:py-20 bg-white">
-          <div className="container px-4 md:px-6">
-            <div className="flex items-center justify-between mb-6">
-              <div></div>
-              <div className="flex gap-2">
+        <section className="w-full site-section bg-white">
+          <div className="site-container">
+            <div className="flex flex-wrap items-center justify-end gap-2 mb-4 sm:mb-6">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={() => setViewMode('list')}
                   variant={viewMode === 'list' ? 'default' : 'outline'}
@@ -117,7 +116,7 @@ export default function EventsView({ allEvents }: { allEvents: Event[] }) {
               description={`${filteredEvents.length} event${filteredEvents.length !== 1 ? 's' : ''} found`}
               subtitle="Join Us"
             />
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2">
               {filteredEvents.map((event, index) => {
                 const eventDate = new Date(event.date + "T00:00:00")
                 const formattedDate = eventDate.toLocaleDateString('en-US', {
@@ -127,7 +126,7 @@ export default function EventsView({ allEvents }: { allEvents: Event[] }) {
                 })
 
                 return (
-                  <div key={index} className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
+                  <div key={index} className="group relative overflow-hidden border border-primary/10 site-card-padding transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
                     <div className="flex items-center gap-4 mb-4">
                       <Calendar className="h-5 w-5 text-primary" />
                       <span className="text-sm text-muted-foreground font-extralight">{formattedDate}</span>
@@ -168,15 +167,15 @@ export default function EventsView({ allEvents }: { allEvents: Event[] }) {
           </div>
         </section>
 
-        <section className="w-full py-12 md:py-20 bg-blue-50">
-          <div className="container px-4 md:px-6">
+        <section className="w-full site-section bg-blue-50">
+          <div className="site-container">
             <SectionHeader
               title="Centennial Celebration Events"
               description="Special events to celebrate 100 years of AICUF"
               subtitle="1924-2024"
             />
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-              <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2 lg:grid-cols-3">
+              <div className="group relative overflow-hidden border border-primary/10 site-card-padding transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
                 <div className="flex items-center gap-4 mb-4">
                   <Calendar className="h-5 w-5 text-primary" />
                   <span className="text-sm text-muted-foreground font-extralight">October 10, 2024</span>
@@ -192,7 +191,7 @@ export default function EventsView({ allEvents }: { allEvents: Event[] }) {
                 </div>
                 <Button className="mt-6 w-full rounded-none bg-maroon hover:bg-maroon/90 text-white">Learn More</Button>
               </div>
-              <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
+              <div className="group relative overflow-hidden border border-primary/10 site-card-padding transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
                 <div className="flex items-center gap-4 mb-4">
                   <Calendar className="h-5 w-5 text-primary" />
                   <span className="text-sm text-muted-foreground font-extralight">November 15-20, 2024</span>
@@ -208,7 +207,7 @@ export default function EventsView({ allEvents }: { allEvents: Event[] }) {
                 </div>
                 <Button className="mt-6 w-full rounded-none bg-maroon hover:bg-maroon/90 text-white">Learn More</Button>
               </div>
-              <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
+              <div className="group relative overflow-hidden border border-primary/10 site-card-padding transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
                 <div className="flex items-center gap-4 mb-4">
                   <Calendar className="h-5 w-5 text-primary" />
                   <span className="text-sm text-muted-foreground font-extralight">December 8, 2024</span>

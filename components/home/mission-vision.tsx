@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button"
 
 export default function MissionVision() {
   return (
-    <section id="mission" className="w-full py-20 md:py-32 bg-blue-50">
-      <div className="container px-4 md:px-6">
-        <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+    <section id="mission" className="w-full site-section bg-blue-50">
+      <div className="site-container">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -18,7 +18,7 @@ export default function MissionVision() {
             className="flex flex-col justify-center space-y-4"
           >
             <div className="inline-block text-sm font-semibold text-primary mb-2 uppercase tracking-wider">Our Mission</div>
-            <h2 className="text-3xl font-bold tracking-tight md:text-4xl/tight text-maroon">
+            <h2 className="site-section-title font-bold tracking-tight text-maroon">
               To form students into agents of social change
             </h2>
             <p className="text-muted-foreground md:text-lg leading-relaxed">
@@ -72,7 +72,7 @@ export default function MissionVision() {
             className="flex flex-col justify-center space-y-4"
           >
             <div className="inline-block text-sm font-semibold text-primary mb-2 uppercase tracking-wider">Our Vision</div>
-            <h2 className="text-3xl font-bold tracking-tight md:text-4xl/tight text-maroon">
+            <h2 className="site-section-title font-bold tracking-tight text-maroon">
               A just and humane society
             </h2>
             <p className="text-muted-foreground md:text-lg leading-relaxed">

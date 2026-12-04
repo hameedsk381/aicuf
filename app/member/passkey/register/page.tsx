@@ -66,7 +66,7 @@ export default function PasskeyRegisterPage() {
     }
 
     return (
-        <div className="container flex items-center justify-center min-h-screen py-12">
+        <div className="site-container site-page-band flex items-center justify-center">
             <Card className="w-full max-w-md">
                 <CardHeader>
                     <CardTitle>Register Passkey</CardTitle>
