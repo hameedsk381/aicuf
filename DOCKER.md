@@ -10,7 +10,7 @@ docker compose logs -f web
 
 Configure Traefik to reach the web container on a shared Docker network and route the public HTTPS hostname to container port `3000`. Open that hostname and sign in at `/admin/login` using `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 
-Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nomination documents. Once those services are healthy, the web container applies the checked-in migrations, provisions the admin account, and creates the RustFS bucket before starting Next.js. The Compose stack publishes no host ports. PostgreSQL and RustFS use named volumes that are retained by `docker compose down`.
+Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nomination documents. Once those services are healthy, the web container applies the checked-in migrations, provisions the admin account, and creates the RustFS bucket before starting Next.js. The Compose stack publishes no host ports. The web container connects to RustFS through the project-network alias `aicuf-rustfs`. This avoids resolving another stack's `rustfs` service when the web container also joins Dokploy's Traefik network. PostgreSQL and RustFS use named volumes that are retained by `docker compose down`.
 
 For an existing deployment, restore the PostgreSQL backup into the Compose database and copy the existing S3 objects into RustFS using the same object keys. Set `S3_BUCKET_NAME` to the target bucket name. The new Compose volumes start empty.
 
