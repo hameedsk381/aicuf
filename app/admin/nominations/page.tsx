@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { ArrowLeft, Download, ExternalLink, Trash2, Check, X, FileDown } from "lucide-react"
+import { useState } from "react"
 import Link from "next/link"
+import { ArrowUpRight, Download, FileText } from "lucide-react"
+import { AdminDialog, AdminEmpty, AdminFilter, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
+import { adminDate, adminRequest, downloadAdminCsv, useAdminData } from "@/components/admin/admin-data"
 
 interface Nomination {
   id: number
@@ -14,292 +15,129 @@ interface Nomination {
   nocFilePath: string
   nocFileName: string
   status: string
-  createdAt: Date
+  createdAt: string
 }
-
+const filters: [string, string][] = [["all", "All statuses"], ["pending", "Pending review"], ["approved", "Approved"], ["rejected", "Rejected"]]
 
 function nominationFileUrl(path: string) {
   const key = path.replace(/^https?:\/\/[^/]+\/[^/]+\//, "")
   return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`
 }
+
 export default function NominationsPage() {
-  const [election, setElection] = useState<{ name: string; status: string }>()
-  const [nominations, setNominations] = useState<Nomination[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { data, setData, error, loading, reload } = useAdminData<{ data: Nomination[]; election?: { name: string; status: string } }>("/api/admin/nominations")
+  const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState("all")
+  const [selectedId, setSelectedId] = useState<number>()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState("")
+  const [feedback, setFeedback] = useState("")
+  const records = data?.data ?? []
+  const election = data?.election
+  const editable = election?.status === "draft"
+  const selected = records.find(({ id }) => id === selectedId)
+  const needle = query.trim().toLowerCase()
+  const visible = records.filter((record) => (filter === "all" || record.status === filter) &&
+    [record.name, record.unitName, record.contestingFor].some((value) => value.toLowerCase().includes(needle)))
 
-  useEffect(() => {
-    // No need to check localStorage - middleware handles authentication
-    fetchNominations()
-  }, [])
+  function dismiss() {
+    setSelectedId(undefined)
+    setConfirmDelete(false)
+    setFailure("")
+  }
 
-  const fetchNominations = async () => {
+  async function update(record: Nomination, action: "approved" | "rejected" | "pending" | "delete") {
+    setBusy(true)
+    setFailure("")
+    setFeedback("")
     try {
-      // No token needed - cookie is sent automatically
-      const response = await fetch("/api/admin/nominations")
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(result.message || "Failed to fetch nominations")
+      if (action === "delete") {
+        await adminRequest(`/api/admin/nominations?id=${record.id}`, { method: "DELETE" })
+        setData((current) => current && ({ ...current, data: current.data.filter(({ id }) => id !== record.id) }))
+        dismiss()
+        setFeedback("Nomination deleted.")
+      } else {
+        await adminRequest("/api/admin/nominations", {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: record.id, status: action }),
+        })
+        setData((current) => current && ({ ...current, data: current.data.map((item) =>
+          item.id === record.id ? { ...item, status: action } : item) }))
+        setFeedback(action === "pending" ? "Nomination returned to review." : `Nomination ${action}.`)
       }
-
-      setNominations(result.data)
-      setElection(result.election)
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to load data")
+      setFailure(error instanceof Error ? error.message : "Could not update nomination.")
     } finally {
-      setIsLoading(false)
+      setBusy(false)
     }
   }
 
-  const handleStatusChange = async (id: number, status: string) => {
-    try {
-      const response = await fetch("/api/admin/nominations", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ id, status }),
-      })
-
-      if (!response.ok) {
-        throw new Error((await response.json()).message || "Failed to update status")
-      }
-
-      // Refresh the list
-      fetchNominations()
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to update status")
-    }
-  }
-
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this nomination?")) return
-
-    try {
-      const response = await fetch(`/api/admin/nominations?id=${id}`, {
-        method: "DELETE",
-      })
-
-      if (!response.ok) {
-        throw new Error((await response.json()).message || "Failed to delete nomination")
-      }
-
-      // Refresh the list
-      fetchNominations()
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to delete nomination")
-    }
-  }
-
-  const exportToCSV = () => {
-    const headers = [
-      "Name",
-      "Unit",
-      "Position",
-      "Education",
-      "NOC File",
-      "Status",
-      "Date",
-    ]
-
-    const rows = nominations.map((nom) => [
-      nom.name,
-      nom.unitName,
-      nom.contestingFor,
-      nom.educationQualification.replace(/,/g, ";"),
-      nom.nocFileName,
-      nom.status,
-      new Date(nom.createdAt).toLocaleDateString(),
-    ])
-
-    const csvContent = [headers, ...rows].map((row) => row.join(",")).join("\n")
-
-    const blob = new Blob([csvContent], { type: "text/csv" })
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `nominations-${new Date().toISOString().split("T")[0]}.csv`
-    a.click()
-    window.URL.revokeObjectURL(url)
-  }
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p>Loading...</p>
+  return <AdminPage title="Nominations" description="Review candidates and their NOC documents before opening voting."
+    action={<button className="admin-button-secondary" disabled={!records.length}
+      onClick={() => downloadAdminCsv("nominations", ["Name", "Unit", "Position", "Education", "NOC file", "Status", "Date"],
+        records.map((r) => [r.name, r.unitName, r.contestingFor, r.educationQualification, r.nocFileName, r.status, adminDate(r.createdAt)]))}>
+      <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
+    </button>}>
+    {election && <div className="admin-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">{election.name}</span>
+        <AdminStatus value={election.status} />
+        {!editable && <span className="text-stone-600">Candidate slate frozen</span>}
       </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="container flex items-center justify-between h-16 px-4 md:px-6">
-          <div className="flex items-center gap-4">
-            <Link href="/admin/dashboard">
-              <Button variant="ghost" size="icon">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <h1 className="text-xl font-light text-maroon">Leadership Nominations</h1>
-            {election && <p className="text-sm">{election.name}{election.status !== "draft" && " · Slate frozen"}</p>}
+      <Link href="/admin/election/results" className="text-sm font-semibold text-[#782642] hover:underline">Manage election</Link>
+    </div>}
+    {feedback && !selected && <AdminNotice>{feedback}</AdminNotice>}
+    <section className="admin-card overflow-hidden" aria-label="Nomination list">
+      <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 p-4 sm:p-5">
+        <AdminSearch label="Search nominations" value={query} onChange={setQuery} />
+        <AdminFilter label="Nomination status" value={filter} onChange={setFilter} options={filters} />
+        {!loading && !error && <p className="ml-auto text-sm text-stone-600">{visible.length} of {records.length} nominations</p>}
+      </div>
+      {loading ? <AdminLoading label="Loading nominations…" /> : error ? <div className="p-5">
+        <AdminNotice error>{error} <button className="font-semibold underline" onClick={reload}>Try again</button></AdminNotice>
+      </div> : visible.length ? <div className="overflow-x-auto">
+        <table className="admin-table">
+          <thead><tr><th scope="col">Candidate</th><th scope="col" className="hidden sm:table-cell">Position</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{visible.map((record) => <tr key={record.id}>
+            <td className="max-w-[16rem] break-words"><p className="font-semibold">{record.name}</p><p className="mt-1 text-xs text-stone-600">{record.unitName}</p><p className="mt-1 text-xs text-stone-600 sm:hidden">{record.contestingFor}</p></td>
+            <td className="hidden sm:table-cell">{record.contestingFor}</td><td><AdminStatus value={record.status} /></td>
+            <td className="text-right"><button className="font-semibold text-[#782642] hover:underline" aria-label={`Review ${record.name}`}
+              onClick={() => { dismiss(); setFeedback(""); setSelectedId(record.id) }}>{editable ? "Review" : "View"}</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <AdminEmpty title={records.length ? "No nominations match these filters" : "No nominations yet"} />}
+    </section>
+    {selected && <AdminDialog title={confirmDelete ? "Delete this nomination?" : selected.name}
+      description={`${selected.contestingFor} · ${selected.unitName}`} onClose={dismiss} busy={busy}>
+      <div className="space-y-4">
+        {failure && <AdminNotice error>{failure}</AdminNotice>}
+        {feedback && <AdminNotice>{feedback}</AdminNotice>}
+        {confirmDelete ? <div className="flex flex-wrap justify-end gap-2">
+          <button className="admin-button-secondary" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancel</button>
+          <button className="admin-button" disabled={busy} onClick={() => update(selected, "delete")}>{busy ? "Deleting…" : "Delete nomination"}</button>
+        </div> : <>
+          <div className="flex items-center gap-3"><AdminStatus value={selected.status} /><time className="text-sm text-stone-600">{adminDate(selected.createdAt)}</time></div>
+          <div><h3 className="text-sm font-semibold">Education</h3>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-stone-700">{selected.educationQualification}</p></div>
+          <div className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
+            <div className="flex items-start gap-2 text-sm font-semibold"><FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-all">{selected.nocFileName}</span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a className="admin-button-secondary" href={nominationFileUrl(selected.nocFilePath)} target="_blank" rel="noreferrer">
+                View NOC <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a className="admin-button-secondary" download={selected.nocFileName} href={nominationFileUrl(selected.nocFilePath) + "?download=true"}>Download</a>
+            </div>
           </div>
-          <Button
-            onClick={exportToCSV}
-            className="rounded-none bg-maroon hover:bg-maroon/90 text-white"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
-        </div>
-      </header>
-
-      <main className="container px-4 md:px-6 py-8">
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded mb-6">
-            {error}
-          </div>
-        )}
-
-        <div className="bg-white border border-primary/10 rounded-lg overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Name
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Unit
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Position
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Education
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    NOC File
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Status
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Date
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {nominations.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
-                      No nominations found
-                    </td>
-                  </tr>
-                ) : (
-                  nominations.map((nom) => (
-                    <tr key={nom.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm font-medium">{nom.name}</td>
-                      <td className="px-4 py-3 text-sm">{nom.unitName}</td>
-                      <td className="px-4 py-3 text-sm">{nom.contestingFor}</td>
-                      <td className="px-4 py-3 text-sm max-w-xs truncate">
-                        {nom.educationQualification}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <div className="flex flex-col gap-1">
-                          <a
-                            href={nominationFileUrl(nom.nocFilePath)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline flex items-center gap-1 text-xs"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                            View
-                          </a>
-                          <a
-                            href={`${nominationFileUrl(nom.nocFilePath)}?download=true`}
-                            download={nom.nocFileName}
-                            className="text-blue-600 hover:underline flex items-center gap-1 text-xs"
-                          >
-                            <FileDown className="h-3 w-3" />
-                            Download
-                          </a>
-                          <span className="text-xs text-gray-500 truncate max-w-[120px]" title={nom.nocFileName}>
-                            {nom.nocFileName}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <span
-                          className={`px-2 py-1 text-xs rounded ${
-                            nom.status === "approved"
-                              ? "bg-green-100 text-green-700"
-                              : nom.status === "rejected"
-                                ? "bg-red-100 text-red-700"
-                                : "bg-yellow-100 text-yellow-700"
-                          }`}
-                        >
-                          {nom.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        {new Date(nom.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <div className="flex items-center gap-2">
-                          {election?.status === "draft" && nom.status !== "approved" && (
-                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => handleStatusChange(nom.id, "approved")}
-                                className="h-7 px-2 bg-green-600 hover:bg-green-700 text-white rounded-none"
-                                title="Approve"
-                              >
-                                <Check className="h-3 w-3" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                disabled={nom.status === "rejected"}
-                                onClick={() => handleStatusChange(nom.id, "rejected")}
-                                className="h-7 px-2 bg-red-600 hover:bg-red-700 text-white rounded-none"
-                                title="Reject"
-                              >
-                                <X className="h-3 w-3" />
-                              </Button>
-                            </>
-                          )}
-                          {election?.status === "draft" && nom.status === "approved" && (
-                            <Button size="sm" variant="outline" onClick={() => handleStatusChange(nom.id, "pending")}>Return to review</Button>
-                          )}
-                          <Button
-                            size="sm"
-                            disabled={election?.status !== "draft"}
-                            variant="destructive"
-                            onClick={() => handleDelete(nom.id)}
-                            className="h-7 px-2 rounded-none"
-                            title="Delete"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="mt-4 text-sm text-muted-foreground">
-          Total: {nominations.length} nomination{nominations.length !== 1 ? "s" : ""}
-        </div>
-      </main>
-    </div>
-  )
+          {editable && <div className="flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4">
+            {selected.status !== "approved" && <button className="admin-button" disabled={busy} onClick={() => update(selected, "approved")}>Approve</button>}
+            {selected.status === "pending" && <button className="admin-button-secondary" disabled={busy} onClick={() => update(selected, "rejected")}>Reject</button>}
+            {selected.status === "approved" && <button className="admin-button-secondary" disabled={busy} onClick={() => update(selected, "pending")}>Return to review</button>}
+            <button className="ml-auto min-h-10 px-2 text-sm font-semibold text-rose-800 hover:underline" disabled={busy}
+              onClick={() => { setFailure(""); setFeedback(""); setConfirmDelete(true) }}>Delete</button>
+          </div>}
+        </>}
+      </div>
+    </AdminDialog>}
+  </AdminPage>
 }

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { ArrowRight, FileCheck2, RefreshCw, UsersRound, Vote } from "lucide-react"
+import { AdminDialog, AdminEmpty, AdminLoading, AdminNotice, AdminPage, AdminStatus } from "@/components/admin/admin-ui"
+import { adminRequest } from "@/components/admin/admin-data"
 
 type Election = { id: number; name: string; status: "draft" | "open" | "closed" }
 type Candidate = { candidateId: number; name: string; unitName: string; count: number; approved: boolean }
@@ -15,122 +16,191 @@ type Results = {
   legacyChoices: { choice: string | null; count: number }[]
 }
 
+const stages = [
+  { status: "draft", title: "Review nominations" },
+  { status: "open", title: "Open voting" },
+  { status: "closed", title: "Close and tally" },
+]
+
 export default function AdminElectionResultsPage() {
   const [elections, setElections] = useState<Election[]>([])
   const [selected, setSelected] = useState<number>()
   const [report, setReport] = useState<Results>()
   const [name, setName] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [reportLoading, setReportLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
+  const [reportError, setReportError] = useState("")
+  const [feedback, setFeedback] = useState("")
+  const [confirm, setConfirm] = useState<"open" | "close">()
+  const [revision, setRevision] = useState(0)
+  const [reportRevision, setReportRevision] = useState(0)
   const current = elections[0]
 
   useEffect(() => {
-    fetch("/api/admin/election")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load elections")
-        const { elections } = await response.json() as { elections: Election[] }
-        setElections(elections)
-        setSelected(elections[0]?.id)
-      })
-      .catch((error: Error) => setError(error.message))
-  }, [])
+    const controller = new AbortController()
+    adminRequest<{ elections: Election[] }>("/api/admin/election", { signal: controller.signal })
+      .then(({ elections }) => { setElections(elections); setSelected(elections[0]?.id) })
+      .catch((error: Error) => { if (!controller.signal.aborted) setError(error.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [revision])
 
   useEffect(() => {
     if (!selected) return
     const controller = new AbortController()
-    fetch(`/api/admin/election/results?electionId=${selected}`, { signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.message || "Could not load results")
-        setReport(data)
-      })
-      .catch((error: Error) => { if (error.name !== "AbortError") setError(error.message) })
+    adminRequest<Results>(`/api/admin/election/results?electionId=${selected}`, { signal: controller.signal })
+      .then(setReport)
+      .catch((error: Error) => { if (!controller.signal.aborted) setReportError(error.message) })
+      .finally(() => { if (!controller.signal.aborted) setReportLoading(false) })
     return () => controller.abort()
-  }, [selected, elections])
+  }, [selected, elections, reportRevision])
+
+  function refreshResults() {
+    setReportError("")
+    setReportLoading(true)
+    setReportRevision((value) => value + 1)
+  }
 
   async function changeElection(action: "create" | "open" | "close") {
     setPending(true)
     setError("")
+    setFeedback("")
     try {
-      const response = await fetch("/api/admin/election", {
+      const data = await adminRequest<{ election: Election }>("/api/admin/election", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(action === "create" ? { action, name } : { action, electionId: current?.id }),
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || "Could not update election")
+      setReportLoading(true)
+      setReportError("")
       setElections((previous) => [data.election, ...previous.filter(({ id }) => id !== data.election.id)])
       setSelected(data.election.id)
       setName("")
+      setConfirm(undefined)
+      setFeedback(action === "create" ? "Draft election created." : action === "open" ? "Voting is open. The candidate slate is frozen." : "Voting is closed and the tally is final.")
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not update election")
+      setError(error instanceof Error ? error.message : "Could not update the election.")
     } finally {
       setPending(false)
     }
   }
 
-  return (
-    <main className="container max-w-5xl space-y-6 py-8" id="main-content">
-      <Link href="/admin/dashboard" className="underline">Admin dashboard</Link>
-      <h1 className="text-2xl font-semibold text-maroon">Elections and results</h1>
-      {error && <p role="alert" className="text-red-700">{error}</p>}
-      {current && <section className="space-y-3 rounded border p-4">
-        <h2 className="font-semibold">{current.name} · {current.status}</h2>
-        {current.status === "draft" && <>
-          <p>Opening voting freezes approved nominations for this election.</p>
-          <Button disabled={pending} onClick={() => changeElection("open")}>Open voting</Button>
-        </>}
-        {current.status === "open" && <>
-          <p>Closing voting finalizes this election.</p>
-          <Button disabled={pending} onClick={() => changeElection("close")}>Close voting</Button>
-        </>}
-        {current.status === "closed" && <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
-          event.preventDefault()
-          changeElection("create")
-        }}>
-          <label className="grid gap-1">Next election name
-            <Input value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} />
-          </label>
-          <Button type="submit" disabled={pending}>Create draft election</Button>
-        </form>}
-      </section>}
-      {elections.length > 0 && <label className="grid w-fit gap-1">View election
-        <select className="rounded border p-2" value={selected} onChange={(event) => {
-          setReport(undefined)
-          setSelected(Number(event.target.value))
-        }}>
-          {elections.map(({ id, name, status }) => <option key={id} value={id}>{name} ({status})</option>)}
-        </select>
-      </label>}
-      {report && report.election.id === selected && <div className="space-y-6">
-        {report.unresolvedSelections > 0 && <p role="status" className="rounded border p-3">
+  return <AdminPage title="Elections and results" description="Prepare the slate, manage voting, and review results by election.">
+    {loading && <div className="admin-card"><AdminLoading label="Loading elections…" /></div>}
+    {error && !confirm && <AdminNotice error>{error} {!current && <button className="font-semibold underline" onClick={() => {
+      setError(""); setLoading(true); setRevision((value) => value + 1)
+    }}>Try again</button>}</AdminNotice>}
+    {feedback && <AdminNotice>{feedback}</AdminNotice>}
+    {current && <section className="admin-card overflow-hidden" aria-label="Current election">
+      <div className="flex flex-wrap justify-between gap-4 border-b border-stone-200 p-5 sm:p-6">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-medium text-stone-600">
+            <Vote className="h-4 w-4" aria-hidden="true" /> Current election <AdminStatus value={current.status} />
+          </div>
+          <h2 className="break-words text-xl font-semibold">{current.name}</h2>
+        </div>
+        <div className="flex flex-wrap items-start gap-2">
+          {current.status === "draft" && <>
+            <Link className="admin-button-secondary" href="/admin/nominations"><FileCheck2 className="h-4 w-4" aria-hidden="true" /> Nominations</Link>
+            <Link className="admin-button-secondary" href="/admin/voters"><UsersRound className="h-4 w-4" aria-hidden="true" /> Voter roll</Link>
+            <button className="admin-button" onClick={() => { setError(""); setConfirm("open") }}>Open voting <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+          </>}
+          {current.status === "open" && <button className="admin-button" onClick={() => { setError(""); setConfirm("close") }}>Close voting</button>}
+        </div>
+      </div>
+      <ol aria-label="Election stages" className="grid gap-2 p-5 sm:grid-cols-3 sm:gap-3 sm:p-6">
+        {stages.map(({ status, title }) => <li key={status} aria-current={current.status === status ? "step" : undefined}
+          className="flex items-center justify-between gap-2 rounded-[10px] border border-stone-200 px-3 py-2.5 text-sm text-stone-700 aria-[current=step]:border-[#cfa8b6] aria-[current=step]:bg-[#f8edf1] aria-[current=step]:font-semibold aria-[current=step]:text-[#782642]">
+          {title}
+          {current.status === status && <span className="h-2 w-2 shrink-0 rounded-full bg-[#782642]" aria-hidden="true" />}
+        </li>)}
+      </ol>
+      {current.status === "closed" && <form className="flex flex-wrap items-end gap-3 border-t border-stone-200 px-5 py-4 sm:px-6" onSubmit={(event) => {
+        event.preventDefault()
+        changeElection("create")
+      }}>
+        <label className="grid w-full gap-1.5 text-sm font-medium sm:max-w-xs">Next election name
+          <input className="admin-field w-full" value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} />
+        </label>
+        <button type="submit" className="admin-button" disabled={pending}>{pending ? "Creating…" : "Create draft election"}</button>
+      </form>}
+    </section>}
+
+    {elections.length > 0 && <section aria-label="Election results" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">View results for
+          <select className="admin-field max-w-full" value={selected} onChange={(event) => {
+            setReport(undefined)
+            setReportError("")
+            setReportLoading(true)
+            setSelected(Number(event.target.value))
+          }}>
+            {elections.map(({ id, name, status }) => <option key={id} value={id}>{name} ({status})</option>)}
+          </select>
+        </label>
+        <button className="admin-button-secondary" onClick={refreshResults} disabled={reportLoading}>
+          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Refresh results
+        </button>
+      </div>
+      {reportError && <AdminNotice error>{reportError}</AdminNotice>}
+      {reportLoading && <div className="admin-card"><AdminLoading label="Loading results…" /></div>}
+      {!reportLoading && report && report.election.id === selected && <div className="space-y-4">
+        {report.unresolvedSelections > 0 && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           {report.unresolvedSelections} historical selections have no candidate mapping and are excluded from candidate totals.
         </p>}
-        {report.legacyChoices.length > 0 && <section className="rounded border p-4">
+        {report.legacyChoices.length > 0 && <section className="admin-card p-5">
           <h2 className="font-semibold">Historical free-text choices</h2>
-          <ul className="mt-2 space-y-1">
+          <ul className="mt-2 space-y-1 text-sm text-stone-700">
             {report.legacyChoices.map(({ choice, count }) => <li key={choice ?? "~unrecorded"} className="break-words">
               {choice ?? "No choice recorded"} · {count}
             </li>)}
           </ul>
         </section>}
-        {Object.entries(report.results).map(([position, candidates]) => (
-          <section key={position} className="overflow-x-auto rounded border p-4">
-            <h2 className="mb-2 font-semibold">{position}</h2>
-            {report.unopposedPositions.includes(position) && <p>Unopposed</p>}
-            <table className="min-w-full text-sm">
-              <thead><tr><th className="text-left">Candidate</th><th className="text-left">Unit</th><th className="text-right">Votes</th></tr></thead>
-              <tbody>{[...candidates].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).map((candidate) => (
-                <tr className="border-t" key={candidate.candidateId}>
-                  <td className="py-2">{candidate.name}{!candidate.approved && " (historical)"}</td>
-                  <td>{candidate.unitName}</td><td className="text-right">{candidate.count}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </section>
-        ))}
-        {!Object.keys(report.results).length && <p>No candidates to report.</p>}
+        <div className="grid gap-4 xl:grid-cols-2">
+          {Object.entries(report.results).map(([position, candidates]) => {
+            const max = Math.max(1, ...candidates.map(({ count }) => count))
+            return <section key={position} className="admin-card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-4">
+                <h2 className="font-semibold">{position}</h2>
+                {report.unopposedPositions.includes(position) && <AdminStatus value="unopposed" />}
+              </div>
+              <ul className="divide-y divide-stone-100">
+                {[...candidates].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).map((candidate) => (
+                  <li key={candidate.candidateId} className="space-y-2 px-5 py-3">
+                    <div className="flex justify-between gap-3">
+                      <div className="min-w-0"><p className="break-words text-sm font-semibold">{candidate.name}{!candidate.approved && " (historical)"}</p>
+                        <p className="text-xs text-stone-600">{candidate.unitName}</p></div>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums">{candidate.count} <span className="font-normal text-stone-600">{candidate.count === 1 ? "vote" : "votes"}</span></p>
+                    </div>
+                    {!report.unopposedPositions.includes(position) && <div className="h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                      <div className="h-full rounded-full bg-[#984561]" style={{ width: `${candidate.count / max * 100}%` }} />
+                    </div>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          })}
+        </div>
+        {!Object.keys(report.results).length && <div className="admin-card"><AdminEmpty title="No candidates to report" /></div>}
       </div>}
-    </main>
-  )
+    </section>}
+
+    {confirm && <AdminDialog title={confirm === "open" ? "Open voting?" : "Close voting?"} description={current?.name}
+      busy={pending} onClose={() => { setConfirm(undefined); setError("") }}>
+      <div className="space-y-4">
+        <p className="text-sm leading-6 text-stone-700">{confirm === "open"
+          ? "The approved candidate slate will be frozen and verified voters can submit ballots."
+          : "Voting will end immediately. This election’s tally will be final."}</p>
+        {error && <AdminNotice error>{error}</AdminNotice>}
+        <div className="flex justify-end gap-2">
+          <button className="admin-button-secondary" disabled={pending} onClick={() => { setConfirm(undefined); setError("") }}>Cancel</button>
+          <button className="admin-button" disabled={pending} onClick={() => changeElection(confirm)}>
+            {pending ? "Working…" : confirm === "open" ? "Open voting" : "Close voting"}
+          </button>
+        </div>
+      </div>
+    </AdminDialog>}
+  </AdminPage>
 }

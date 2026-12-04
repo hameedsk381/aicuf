@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { ArrowLeft, Download, Trash2 } from "lucide-react"
-import Link from "next/link"
+import { useState } from "react"
+import { Download } from "lucide-react"
+import { AdminDialog, AdminEmpty, AdminFilter, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
+import { adminDate, adminRequest, downloadAdminCsv, useAdminData } from "@/components/admin/admin-data"
 
 interface Registration {
   id: number
@@ -18,209 +18,102 @@ interface Registration {
   registrationNo: string
   religion: string
   address: string
-  unitName?: string
   registrationId: string
-  createdAt: Date
+  createdAt: string
 }
 
 export default function RegistrationsPage() {
-  const [registrations, setRegistrations] = useState<Registration[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { data, setData, error, loading, reload } = useAdminData<{ data: Registration[] }>("/api/admin/registrations")
+  const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState("all")
+  const [selectedId, setSelectedId] = useState<number>()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState("")
+  const [feedback, setFeedback] = useState("")
+  const records = data?.data ?? []
+  const selected = records.find(({ id }) => id === selectedId)
+  const needle = query.trim().toLowerCase()
+  const visible = records.filter((record) => (filter === "all" || record.applicationType === filter) &&
+    [record.name, record.emailId, record.registrationId, record.mobileNo, record.course].some((value) => value?.toLowerCase().includes(needle)))
+  const types = [...new Set(records.map(({ applicationType }) => applicationType))].sort()
+  const filters: [string, string][] = [["all", "All application types"], ...types.map((type): [string, string] => [type, type[0]?.toUpperCase() + type.slice(1)])]
 
-  useEffect(() => {
-    // No need to check localStorage - middleware handles authentication
-    fetchRegistrations()
-  }, [])
+  function dismiss() {
+    setSelectedId(undefined)
+    setConfirmDelete(false)
+    setFailure("")
+  }
 
-  const fetchRegistrations = async () => {
+  async function remove(id: number) {
+    setBusy(true)
+    setFailure("")
     try {
-      // No token needed - cookie is sent automatically
-      const response = await fetch("/api/admin/registrations")
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(result.message || "Failed to fetch registrations")
-      }
-
-      setRegistrations(result.data)
+      await adminRequest(`/api/admin/registrations?id=${id}`, { method: "DELETE" })
+      setData((current) => current && ({ ...current, data: current.data.filter((record) => record.id !== id) }))
+      dismiss()
+      setFeedback("Registration deleted.")
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to load data")
+      setFailure(error instanceof Error ? error.message : "Could not delete registration.")
     } finally {
-      setIsLoading(false)
+      setBusy(false)
     }
   }
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this registration?")) return
-
-    try {
-      const response = await fetch(`/api/admin/registrations?id=${id}`, {
-        method: "DELETE",
-      })
-
-      if (!response.ok) {
-        throw new Error("Failed to delete registration")
-      }
-
-      // Refresh the list
-      fetchRegistrations()
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to delete registration")
-    }
+  function exportRecords() {
+    downloadAdminCsv("registrations", ["Registration ID", "Name", "Email", "Mobile", "WhatsApp", "Type", "Gender", "Age", "Course", "Reg No", "Religion", "Address", "Date"],
+      records.map((r) => [r.registrationId, r.name, r.emailId, r.mobileNo, r.whatsappNo, r.applicationType,
+        r.gender, r.age, r.course, r.registrationNo, r.religion, r.address, adminDate(r.createdAt)]))
   }
 
-  const exportToCSV = () => {
-    const headers = [
-      "Registration ID",
-      "Name",
-      "Email",
-      "Mobile",
-      "WhatsApp",
-      "Type",
-      "Gender",
-      "Age",
-      "Course",
-      "Reg No",
-      "Religion",
-      "Address",
-      "Date",
-    ]
-
-    const rows = registrations.map((reg) => [
-      reg.registrationId,
-      reg.name,
-      reg.emailId,
-      reg.mobileNo,
-      reg.whatsappNo,
-      reg.applicationType,
-      reg.gender,
-      reg.age,
-      reg.course,
-      reg.registrationNo,
-      reg.religion,
-      reg.address,
-      new Date(reg.createdAt).toLocaleDateString(),
-    ])
-
-    const csvContent = [headers, ...rows].map((row) => row.join(",")).join("\n")
-
-    const blob = new Blob([csvContent], { type: "text/csv" })
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `registrations-${new Date().toISOString().split("T")[0]}.csv`
-    a.click()
-    window.URL.revokeObjectURL(url)
-  }
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p>Loading...</p>
+  return <AdminPage title="Registrations" description="Find and review membership and leadership applications."
+    action={<button className="admin-button-secondary" disabled={!records.length} onClick={exportRecords}>
+      <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
+    </button>}>
+    {feedback && <AdminNotice>{feedback}</AdminNotice>}
+    <section className="admin-card overflow-hidden" aria-label="Registration list">
+      <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 p-4 sm:p-5">
+        <AdminSearch label="Search registrations" value={query} onChange={setQuery} />
+        <AdminFilter label="Application type" value={filter} onChange={setFilter} options={filters} />
+        {!loading && !error && <p className="ml-auto text-sm text-stone-600">{visible.length} of {records.length} registrations</p>}
       </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="container flex items-center justify-between h-16 px-4 md:px-6">
-          <div className="flex items-center gap-4">
-            <Link href="/admin/dashboard">
-              <Button variant="ghost" size="icon">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <h1 className="text-xl font-light text-maroon">Registrations</h1>
+      {loading ? <AdminLoading label="Loading registrations…" /> : error ? <div className="p-5">
+        <AdminNotice error>{error} <button className="font-semibold underline" onClick={reload}>Try again</button></AdminNotice>
+      </div> : visible.length ? <div className="overflow-x-auto">
+        <table className="admin-table">
+          <thead><tr><th scope="col">Applicant</th><th scope="col">Type</th><th scope="col" className="hidden sm:table-cell">Submitted</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{visible.map((record) => <tr key={record.id}>
+            <td className="max-w-[19rem] break-words"><p className="font-semibold">{record.name}</p><p className="mt-1 text-xs text-stone-600">{record.emailId}</p></td>
+            <td><AdminStatus value={record.applicationType} /></td>
+            <td className="hidden whitespace-nowrap text-stone-600 sm:table-cell">{adminDate(record.createdAt)}</td>
+            <td className="text-right"><button className="font-semibold text-[#782642] hover:underline" aria-label={`View ${record.name}`}
+              onClick={() => { dismiss(); setFeedback(""); setSelectedId(record.id) }}>View</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <AdminEmpty title={records.length ? "No registrations match these filters" : "No registrations yet"} />}
+    </section>
+    {selected && <AdminDialog title={confirmDelete ? "Delete this registration?" : selected.name}
+      description={selected.registrationId} busy={busy} onClose={dismiss}>
+      <div className="space-y-5">
+        {failure && <AdminNotice error>{failure}</AdminNotice>}
+        {confirmDelete ? <div className="flex flex-wrap justify-end gap-2">
+          <button className="admin-button-secondary" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancel</button>
+          <button className="admin-button" disabled={busy} onClick={() => remove(selected.id)}>{busy ? "Deleting…" : "Delete registration"}</button>
+        </div> : <>
+          <dl className="grid gap-4 break-words text-sm sm:grid-cols-2">
+            {[
+              ["Application type", selected.applicationType], ["Submitted", adminDate(selected.createdAt)],
+              ["Email", selected.emailId], ["Mobile", selected.mobileNo], ["WhatsApp", selected.whatsappNo],
+              ["Course", selected.course], ["Registration number", selected.registrationNo], ["Age", selected.age],
+              ["Gender", selected.gender], ["Religion", selected.religion], ["Address", selected.address],
+            ].map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-stone-600">{label}</dt>
+              <dd className="mt-1 whitespace-pre-wrap">{value || "—"}</dd></div>)}
+          </dl>
+          <div className="border-t border-stone-200 pt-4">
+            <button className="text-sm font-semibold text-rose-800 hover:underline" onClick={() => setConfirmDelete(true)}>Delete registration</button>
           </div>
-          <Button
-            onClick={exportToCSV}
-            className="rounded-none bg-maroon hover:bg-maroon/90 text-white"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
-        </div>
-      </header>
-
-      <main className="container px-4 md:px-6 py-8">
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded mb-6">
-            {error}
-          </div>
-        )}
-
-        <div className="bg-white border border-primary/10 rounded-lg overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Registration ID
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Name
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Email
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Mobile
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Type
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Date
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {registrations.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                      No registrations found
-                    </td>
-                  </tr>
-                ) : (
-                  registrations.map((reg) => (
-                    <tr key={reg.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm">{reg.registrationId}</td>
-                      <td className="px-4 py-3 text-sm font-medium">{reg.name}</td>
-                      <td className="px-4 py-3 text-sm">{reg.emailId}</td>
-                      <td className="px-4 py-3 text-sm">{reg.mobileNo}</td>
-                      <td className="px-4 py-3 text-sm capitalize">{reg.applicationType}</td>
-                      <td className="px-4 py-3 text-sm">
-                        {new Date(reg.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDelete(reg.id)}
-                          className="h-7 px-2 rounded-none"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="mt-4 text-sm text-muted-foreground">
-          Total: {registrations.length} registration{registrations.length !== 1 ? "s" : ""}
-        </div>
-      </main>
-    </div>
-  )
+        </>}
+      </div>
+    </AdminDialog>}
+  </AdminPage>
 }

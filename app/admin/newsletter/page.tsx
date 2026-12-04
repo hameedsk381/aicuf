@@ -1,189 +1,73 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { ArrowLeft, Download, Trash2 } from "lucide-react"
-import Link from "next/link"
+import { useState } from "react"
+import { Download } from "lucide-react"
+import { AdminDialog, AdminEmpty, AdminLoading, AdminNotice, AdminPage, AdminSearch } from "@/components/admin/admin-ui"
+import { adminDate, adminRequest, downloadAdminCsv, useAdminData } from "@/components/admin/admin-data"
 
-interface Newsletter {
-  id: number
-  email: string
-  subscribedAt: Date
-}
+type Subscriber = { id: number; email: string; subscribedAt: string }
 
 export default function NewsletterPage() {
-  const router = useRouter()
-  const [newsletters, setNewsletters] = useState<Newsletter[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { data, setData, error, loading, reload } = useAdminData<{ data: Subscriber[] }>("/api/admin/newsletters")
+  const [query, setQuery] = useState("")
+  const [removing, setRemoving] = useState<Subscriber>()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState("")
+  const [feedback, setFeedback] = useState("")
+  const subscribers = data?.data ?? []
+  const visible = subscribers.filter(({ email }) => email.toLowerCase().includes(query.trim().toLowerCase()))
 
-  useEffect(() => {
-    const token = localStorage.getItem("admin-token")
-    if (!token) {
-      router.push("/admin/login")
-      return
-    }
-
-    fetchNewsletters(token)
-  }, [router])
-
-  const fetchNewsletters = async (token: string) => {
+  async function remove() {
+    if (!removing) return
+    setBusy(true)
+    setFailure("")
+    setFeedback("")
     try {
-      const response = await fetch("/api/admin/newsletters", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(result.message || "Failed to fetch newsletters")
-      }
-
-      setNewsletters(result.data)
+      await adminRequest(`/api/admin/newsletters?id=${removing.id}`, { method: "DELETE" })
+      setData((current) => current && ({ ...current, data: current.data.filter(({ id }) => id !== removing.id) }))
+      setRemoving(undefined)
+      setFeedback("Subscriber removed.")
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to load data")
+      setFailure(error instanceof Error ? error.message : "Could not remove subscriber.")
     } finally {
-      setIsLoading(false)
+      setBusy(false)
     }
   }
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this subscriber?")) return
-
-    const token = localStorage.getItem("admin-token")
-    if (!token) return
-
-    try {
-      const response = await fetch(`/api/admin/newsletters?id=${id}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error("Failed to delete subscriber")
-      }
-
-      // Refresh the list
-      fetchNewsletters(token)
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to delete subscriber")
-    }
-  }
-
-  const exportToCSV = () => {
-    const headers = ["Email", "Subscribed Date"]
-
-    const rows = newsletters.map((newsletter) => [
-      newsletter.email,
-      new Date(newsletter.subscribedAt).toLocaleDateString(),
-    ])
-
-    const csvContent = [headers, ...rows].map((row) => row.join(",")).join("\n")
-
-    const blob = new Blob([csvContent], { type: "text/csv" })
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `newsletter-subscribers-${new Date().toISOString().split("T")[0]}.csv`
-    a.click()
-    window.URL.revokeObjectURL(url)
-  }
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p>Loading...</p>
+  return <AdminPage title="Newsletter" description="Find subscribers and export the mailing list."
+    action={<button className="admin-button-secondary" disabled={!subscribers.length}
+      onClick={() => downloadAdminCsv("newsletter-subscribers", ["Email", "Subscribed date"],
+        subscribers.map(({ email, subscribedAt }) => [email, adminDate(subscribedAt)]))}>
+      <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
+    </button>}>
+    {feedback && <AdminNotice>{feedback}</AdminNotice>}
+    <section className="admin-card overflow-hidden" aria-label="Newsletter subscribers">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 p-4 sm:p-5">
+        <AdminSearch value={query} onChange={setQuery} label="Search subscribers" />
+        {!loading && !error && <p className="text-sm text-stone-600">{visible.length} of {subscribers.length} subscribers</p>}
       </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b sticky top-0 z-10">
-        <div className="container flex items-center justify-between h-16 px-4 md:px-6">
-          <div className="flex items-center gap-4">
-            <Link href="/admin/dashboard">
-              <Button variant="ghost" size="icon">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <h1 className="text-xl font-light text-maroon">Newsletter Subscribers</h1>
-          </div>
-          <Button
-            onClick={exportToCSV}
-            className="rounded-none bg-maroon hover:bg-maroon/90 text-white"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
+      {loading ? <AdminLoading label="Loading subscribers…" /> : error ? <div className="p-5">
+        <AdminNotice error>{error} <button className="font-semibold underline" onClick={reload}>Try again</button></AdminNotice>
+      </div> : visible.length ? <div className="overflow-x-auto">
+        <table className="admin-table">
+          <thead><tr><th scope="col">Email</th><th scope="col" className="hidden sm:table-cell">Subscribed</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{visible.map((subscriber) => <tr key={subscriber.id}>
+            <td className="max-w-xs break-words font-medium">{subscriber.email}<p className="mt-1 text-xs font-normal text-stone-600 sm:hidden">{adminDate(subscriber.subscribedAt)}</p></td>
+            <td className="hidden whitespace-nowrap text-stone-600 sm:table-cell">{adminDate(subscriber.subscribedAt)}</td>
+            <td className="text-right"><button className="text-sm font-semibold text-rose-800 hover:underline"
+              aria-label={`Remove ${subscriber.email}`} onClick={() => { setFailure(""); setRemoving(subscriber) }}>Remove</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <AdminEmpty title={query ? "No subscribers match your search" : "No subscribers yet"} />}
+    </section>
+    {removing && <AdminDialog title="Remove subscriber?" description={removing.email} onClose={() => setRemoving(undefined)} busy={busy}>
+      <div className="space-y-4">
+        {failure && <AdminNotice error>{failure}</AdminNotice>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="admin-button-secondary" disabled={busy} onClick={() => setRemoving(undefined)}>Cancel</button>
+          <button className="admin-button" disabled={busy} onClick={remove}>{busy ? "Removing…" : "Remove subscriber"}</button>
         </div>
-      </header>
-
-      <main className="container px-4 md:px-6 py-8">
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded mb-6">
-            {error}
-          </div>
-        )}
-
-        <div className="bg-white border border-primary/10 rounded-lg overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Email
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Subscribed Date
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {newsletters.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
-                      No subscribers yet
-                    </td>
-                  </tr>
-                ) : (
-                  newsletters.map((newsletter) => (
-                    <tr key={newsletter.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm">{newsletter.email}</td>
-                      <td className="px-4 py-3 text-sm">
-                        {new Date(newsletter.subscribedAt).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDelete(newsletter.id)}
-                          className="h-7 px-2 rounded-none"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="mt-4 text-sm text-muted-foreground">
-          Total: {newsletters.length} subscriber{newsletters.length !== 1 ? "s" : ""}
-        </div>
-      </main>
-    </div>
-  )
+      </div>
+    </AdminDialog>}
+  </AdminPage>
 }
