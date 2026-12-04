@@ -8,9 +8,9 @@ docker compose ps
 docker compose logs -f web
 ```
 
-Open http://localhost:3000 and sign in at `/admin/login` using `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+Configure Traefik to reach the web container on a shared Docker network and route the public HTTPS hostname to container port `3000`. Open that hostname and sign in at `/admin/login` using `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 
-Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nomination documents. Once those services are healthy, the web container applies the checked-in migrations, provisions the admin account, and creates the RustFS bucket before starting Next.js. Only the web port is published. PostgreSQL and RustFS use named volumes that are retained by `docker compose down`.
+Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nomination documents. Once those services are healthy, the web container applies the checked-in migrations, provisions the admin account, and creates the RustFS bucket before starting Next.js. The Compose stack publishes no host ports. PostgreSQL and RustFS use named volumes that are retained by `docker compose down`.
 
 For an existing deployment, restore the PostgreSQL backup into the Compose database and copy the existing S3 objects into RustFS using the same object keys. Set `S3_BUCKET_NAME` to the target bucket name. The new Compose volumes start empty.
 
@@ -18,7 +18,7 @@ On a server, set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin and rebuild. 
 
 ## Production operations
 
-The app publishes a readiness endpoint at `/api/health`. Terminate TLS at the reverse proxy, forward requests to the web service, and have the proxy set a trusted client-IP header chain. Match `NEXT_PUBLIC_SITE_URL` exactly to the browser origin. Online payments are disabled while event pricing and provider reconciliation are pending.
+The app publishes a readiness endpoint at `/api/health`. Terminate TLS at Traefik, forward requests to the web service on port `3000`, and have the proxy set a trusted client-IP header chain. Match `NEXT_PUBLIC_SITE_URL` exactly to the browser origin. Online payments are disabled while event pricing and provider reconciliation are pending.
 
 ### SMTP email
 
