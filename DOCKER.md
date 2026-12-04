@@ -1,142 +1,17 @@
-# AICUF Website - Docker Guide
+# Run AICUF with Docker Compose
 
-## Build and Run with Docker
+Copy `.env.example` to `.env` and replace the example credentials. Use a random URL-safe PostgreSQL password, such as a hex string. Set `NEXT_PUBLIC_SITE_URL` to the exact origin you open in the browser, including the port if applicable. Passkeys use that origin.
 
-### Quick Start (Docker only)
-
-1. **Build the image:**
-```bash
-docker build -t aicuf-website .
+```sh
+docker compose up --build -d
+docker compose ps
+docker compose logs -f web
 ```
 
-2. **Run the container:**
-```bash
-docker run -d \
-  --name aicuf-web \
-  -p 3000:3000 \
-  --env-file .env \
-  -v aicuf-uploads:/app/public/uploads \
-  --restart unless-stopped \
-  aicuf-website
-```
+Open http://localhost:3000 and sign in at `/admin/login` using `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 
-3. **View logs:**
-```bash
-docker logs -f aicuf-web
-```
+Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nomination documents. Once those services are healthy, the web container applies the checked-in migrations, provisions the admin account, and creates the RustFS bucket before starting Next.js. Only the web port is published. PostgreSQL and RustFS use named volumes that are retained by `docker compose down`.
 
-4. **Stop container:**
-```bash
-docker stop aicuf-web
-```
+For an existing deployment, restore the PostgreSQL backup into the Compose database and copy the existing S3 objects into RustFS using the same object keys. Set `S3_BUCKET_NAME` to the target bucket name. The new Compose volumes start empty.
 
-5. **Remove container:**
-```bash
-docker rm aicuf-web
-```
-
-## Environment Variables
-
-Make sure your `.env` file is configured before running:
-
-```bash
-cp .env.example .env
-# Edit .env with your actual values
-```
-
-Or pass environment variables directly:
-
-```bash
-docker run -d \
-  --name aicuf-web \
-  -p 3000:3000 \
-  -e MONGODB_URI="your-mongodb-uri" \
-  -e ADMIN_TOKEN="your-token" \
-  -e ADMIN_USERNAME="admin" \
-  -e ADMIN_PASSWORD="password" \
-  -v aicuf-uploads:/app/public/uploads \
-  aicuf-website
-```
-
-## Access
-
-- Application: http://localhost:3000
-- Admin Panel: http://localhost:3000/admin/login
-
-## Production Deployment
-
-### Push to Docker Registry
-
-```bash
-# Tag image
-docker tag aicuf-website:latest your-registry/aicuf-website:latest
-
-# Push to registry
-docker push your-registry/aicuf-website:latest
-```
-
-### Deploy on Production Server
-
-```bash
-# Pull image
-docker pull your-registry/aicuf-website:latest
-
-# Run container
-docker run -d \
-  --name aicuf-web \
-  -p 80:3000 \
-  --env-file .env.production \
-  -v /var/aicuf/uploads:/app/public/uploads \
-  --restart unless-stopped \
-  your-registry/aicuf-website:latest
-```
-
-## Common Commands
-
-**Rebuild image:**
-```bash
-docker build --no-cache -t aicuf-website .
-```
-
-**Restart container:**
-```bash
-docker restart aicuf-web
-```
-
-**View container stats:**
-```bash
-docker stats aicuf-web
-```
-
-**Execute commands inside container:**
-```bash
-docker exec -it aicuf-web sh
-```
-
-**Check uploaded files:**
-```bash
-docker exec -it aicuf-web ls -la /app/public/uploads/noc
-```
-
-## Troubleshooting
-
-**Container fails to start:**
-```bash
-docker logs aicuf-web
-```
-
-**Check if container is running:**
-```bash
-docker ps -a
-```
-
-**Remove old containers and images:**
-```bash
-docker rm aicuf-web
-docker rmi aicuf-website
-```
-
-**Permission issues with uploads:**
-```bash
-docker exec -it aicuf-web ls -la /app/public/uploads
-```
+On a server, set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin and rebuild. Next.js embeds public settings at build time.

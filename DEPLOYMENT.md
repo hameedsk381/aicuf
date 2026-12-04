@@ -1,5 +1,7 @@
 # Deployment Guide for Dokploy
 
+For a self-contained Docker Compose deployment, follow the [Docker Guide](./DOCKER.md). The Dokploy application workflow below uses separately provisioned services.
+
 ## Prerequisites
 - Dokploy instance running
 - Domain with SSL configured

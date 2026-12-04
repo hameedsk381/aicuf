@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
 import { eq } from "drizzle-orm"
 
+export const dynamic = "force-dynamic"
+
 export async function GET() {
   try {
     const approved = await db.select().from(schema.nominations).where(eq(schema.nominations.status, 'approved'))

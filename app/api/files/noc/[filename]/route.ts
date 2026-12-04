@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { readFile } from "fs/promises"
 import { join } from "path"
 import { existsSync } from "fs"
+import { GET as getStoredFile } from "../../[...path]/route"
 
 export async function GET(
   request: NextRequest,
@@ -12,10 +13,7 @@ export async function GET(
     const filePath = join(process.cwd(), "public", "uploads", "noc", filename)
 
     if (!existsSync(filePath)) {
-      return NextResponse.json(
-        { success: false, message: "File not found" },
-        { status: 404 }
-      )
+      return getStoredFile(request, { params: { path: ["noc", filename] } })
     }
 
     const fileBuffer = await readFile(filePath)

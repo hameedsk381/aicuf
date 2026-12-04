@@ -8,8 +8,12 @@ Andhra-Telangana All India Catholic University Federation website.
 - **Language**: TypeScript
 - **Database**: PostgreSQL with Drizzle ORM
 - **Authentication**: JWT & WebAuthn (Passkeys)
-- **Storage**: MinIO (S3 Compatible)
+- **Storage**: RustFS (S3-compatible)
 - **Styling**: Tailwind CSS
+
+## Run with Docker Compose
+
+See the [Docker Guide](./DOCKER.md) to start the app, PostgreSQL, Redis, and RustFS together.
 
 ## Getting Started
 

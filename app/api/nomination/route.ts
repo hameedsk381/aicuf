@@ -3,7 +3,7 @@ import { checkRateLimit } from "@/lib/rate-limit"
 import { RATE_LIMIT } from "@/lib/constants"
 import { logger } from "@/lib/logger"
 import { db, schema } from "@/lib/db"
-import { minioClient, BUCKET_NAME } from "@/lib/minio"
+import { getStorageClient, BUCKET_NAME } from "@/lib/storage"
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -59,21 +59,21 @@ export async function POST(request: NextRequest) {
     const fileExtension = nocFile.name.split(".").pop()
     const fileName = `noc/${timestamp}.${fileExtension}`
 
-    console.log("[File Upload] Uploading to MinIO:", {
+    console.log("[File Upload] Uploading to object storage:", {
       fileName,
       bucket: BUCKET_NAME,
       size: nocFile.size,
       type: nocFile.type,
     })
 
-    // Upload to MinIO
-    await minioClient.putObject(BUCKET_NAME, fileName, buffer, buffer.length, {
+    // Upload to object storage
+    await getStorageClient().putObject(BUCKET_NAME, fileName, buffer, buffer.length, {
       "Content-Type": nocFile.type,
     })
 
     console.log("[File Upload] Successfully uploaded:", fileName)
 
-    logger.info("NOC file uploaded to MinIO", {
+    logger.info("NOC file uploaded to object storage", {
       fileName,
       size: nocFile.size,
     })

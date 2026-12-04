@@ -18,6 +18,11 @@ interface Nomination {
   createdAt: Date
 }
 
+
+function nominationFileUrl(path: string) {
+  const key = path.replace(/^https?:\/\/[^/]+\/[^/]+\//, "")
+  return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`
+}
 export default function NominationsPage() {
   const router = useRouter()
   const [nominations, setNominations] = useState<Nomination[]>([])
@@ -207,7 +212,7 @@ export default function NominationsPage() {
                       <td className="px-4 py-3 text-sm">
                         <div className="flex flex-col gap-1">
                           <a
-                            href={`https://minio.aptsaicuf.com/aicuf-uploads/${nom.nocFilePath}`}
+                            href={nominationFileUrl(nom.nocFilePath)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-primary hover:underline flex items-center gap-1 text-xs"
@@ -216,7 +221,7 @@ export default function NominationsPage() {
                             View
                           </a>
                           <a
-                            href={`https://minio.aptsaicuf.com/aicuf-uploads/${nom.nocFilePath}`}
+                            href={`${nominationFileUrl(nom.nocFilePath)}?download=true`}
                             download={nom.nocFileName}
                             className="text-blue-600 hover:underline flex items-center gap-1 text-xs"
                           >
