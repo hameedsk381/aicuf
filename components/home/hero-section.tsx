@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { Carousel } from "@/components/ui/carousel"
+import { Vote } from "lucide-react"
 
 export default function HeroSection() {
   const fadeInUp = {
@@ -32,7 +33,7 @@ export default function HeroSection() {
   ]
 
   return (
-    <section className="w-full py-20 md:py-32 lg:py-40 overflow-hidden bg-gradient-to-b from-blue-50 to-white">
+    <section className="w-full py-14 md:py-24 lg:py-32 overflow-hidden bg-gradient-to-b from-blue-50 to-white">
       <div className="container px-4 md:px-6">
         <div className="grid gap-6 lg:grid-cols-[1fr_500px] lg:gap-12 xl:grid-cols-[1fr_600px]">
           <motion.div
@@ -40,7 +41,7 @@ export default function HeroSection() {
             whileInView="visible"
             viewport={{ once: true }}
             variants={fadeInUp}
-            className="flex flex-col justify-center space-y-8"
+            className="flex flex-col justify-center space-y-6 sm:space-y-8"
           >
             <div className="space-y-4">
               <div className="inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium text-maroon bg-red-50 w-fit">
@@ -58,19 +59,20 @@ export default function HeroSection() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.6, duration: 0.5 }}
-              className="flex flex-col gap-4 min-[400px]:flex-row pt-4"
+              className="space-y-4"
             >
-              <Link href="/register">
-                <Button className="h-12 px-8 text-lg font-medium bg-maroon hover:bg-maroon/90 text-white shadow-lg transition-transform hover:scale-105">
-                  Join APTSAICUF Today
+              <div className="flex flex-wrap gap-2.5 sm:gap-3" role="group" aria-label="Election actions">
+                <Button asChild className="h-12 gap-2 bg-maroon px-4 text-base font-semibold text-white shadow-sm hover:bg-maroon/90 sm:px-5">
+                  <Link href="/vote"><Vote className="h-5 w-5" aria-hidden="true" /> Cast your vote</Link>
                 </Button>
-              </Link>
-              <Button
-                variant="outline"
-                className="h-12 px-8 text-lg font-medium border-2 hover:bg-accent hover:text-accent-foreground transition-all"
-              >
-                Learn More
-              </Button>
+                <Button asChild variant="outline" className="h-12 border-maroon/30 bg-white px-4 text-base font-semibold text-maroon hover:bg-red-50 sm:px-5">
+                  <Link href="/voter/register">Register to vote</Link>
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-maroon">
+                <Link href="/register" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Join APTSAICUF Today</Link>
+                <Link href="/about" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Learn More</Link>
+              </div>
             </motion.div>
           </motion.div>
           <motion.div
