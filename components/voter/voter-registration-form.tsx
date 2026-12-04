@@ -88,7 +88,7 @@ export default function VoterRegistrationForm() {
     <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
       {submitError && (
         <div className="mb-2 p-3 bg-red-50 border border-red-200 text-red-800 text-sm">
-          {submitError}
+          <span role="alert">{submitError}</span>
         </div>
       )}
 
@@ -138,7 +138,7 @@ export default function VoterRegistrationForm() {
             <SelectItem value="VICTORIA COLLEGE OF PHARMACY">VICTORIA COLLEGE OF PHARMACY</SelectItem>
             <SelectItem value="PULIVENDULA LOYOLA">PULIVENDULA LOYOLA</SelectItem>
             <SelectItem value="ST. PIOUS">ST. PIOUS</SelectItem>
-            <SelectItem value="ST. ANN'S, VIZAG">ST. ANN'S, VIZAG</SelectItem>
+            <SelectItem value="ST. ANN'S, VIZAG">ST. ANN&apos;S, VIZAG</SelectItem>
             <SelectItem value="NIRMALA COLLEGE OF PHARMACY">NIRMALA COLLEGE OF PHARMACY</SelectItem>
             <SelectItem value="JMJ TENALI">JMJ TENALI</SelectItem>
             <SelectItem value="LITTLE FLOWERS">LITTLE FLOWERS</SelectItem>

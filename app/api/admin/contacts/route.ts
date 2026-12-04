@@ -1,9 +1,12 @@
+import { requireAdmin } from "@/lib/admin-access"
 import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
 import { desc, eq } from "drizzle-orm"
 
-// Note: Authentication is handled by middleware for /admin/* routes
-export async function GET(request: NextRequest) {
+export async function GET() {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   try {
     const contacts = await db.select().from(schema.contacts)
       .orderBy(desc(schema.contacts.createdAt))
@@ -14,11 +17,11 @@ export async function GET(request: NextRequest) {
       count: contacts.length,
     })
   } catch (error) {
+    console.error("Admin request failed", error)
     return NextResponse.json(
       {
         success: false,
         message: "Failed to fetch contacts",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     )
@@ -26,6 +29,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   try {
     const { id, status } = await request.json()
 
@@ -52,11 +58,11 @@ export async function PATCH(request: NextRequest) {
       message: "Contact status updated successfully",
     })
   } catch (error) {
+    console.error("Admin request failed", error)
     return NextResponse.json(
       {
         success: false,
         message: "Failed to update contact",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     )
@@ -64,6 +70,9 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   try {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
@@ -83,11 +92,11 @@ export async function DELETE(request: NextRequest) {
       message: "Contact deleted successfully",
     })
   } catch (error) {
+    console.error("Admin request failed", error)
     return NextResponse.json(
       {
         success: false,
         message: "Failed to delete contact",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     )

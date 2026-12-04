@@ -1,8 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import { Button } from "@/components/ui/button"
 import { 
@@ -14,7 +12,6 @@ import {
 import Link from "next/link"
 
 export default function AdminDashboard() {
-  const router = useRouter()
   const [isLoading, setIsLoading] = useState(true)
   const [stats, setStats] = useState({
     registrations: 0,
@@ -22,8 +19,8 @@ export default function AdminDashboard() {
     contacts: 0,
     newsletters: 0
   })
-  const [recentRegistrations, setRecentRegistrations] = useState<any[]>([])
-  const [recentContacts, setRecentContacts] = useState<any[]>([])
+  const [recentRegistrations, setRecentRegistrations] = useState<{ id: number; name: string; emailId?: string; email?: string; subject?: string; status?: string; applicationType?: string; createdAt: string }[]>([])
+  const [recentContacts, setRecentContacts] = useState<{ id: number; name: string; emailId?: string; email?: string; subject?: string; status?: string; applicationType?: string; createdAt: string }[]>([])
 
   useEffect(() => {
     // No need to check localStorage - middleware handles authentication
@@ -88,6 +85,7 @@ export default function AdminDashboard() {
   ]
 
   const quickActions = [
+    { label: "Edit Events and News", href: "/admin/content", icon: FileText },
     { label: "View Registrations", href: "/admin/registrations", icon: Users },
     { label: "View Nominations", href: "/admin/nominations", icon: FileText },
     { label: "View Contacts", href: "/admin/contacts", icon: Mail },
@@ -117,7 +115,7 @@ export default function AdminDashboard() {
           <div className="mb-8">
             <h2 className="text-2xl font-light text-maroon mb-2">Dashboard Overview</h2>
             <p className="text-muted-foreground font-extralight">
-              Welcome back! Here's what's happening with APTSAICUF.
+              Welcome back! Here&apos;s what&apos;s happening with APTSAICUF.
             </p>
           </div>
 

@@ -13,7 +13,7 @@ export default function RegisterPage() {
   return (
     <div className="flex flex-col min-h-screen bg-white">
       <Header />
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         <PageHeader
           title="Join APTSAICUF"
           description="Apply for membership or leadership position and be part of our movement for social change."

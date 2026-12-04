@@ -154,7 +154,7 @@ export default function LoginPage() {
                             </Button>
                         </form>
                         <div className="mt-4 text-center text-sm text-muted-foreground">
-                            Don't have a passkey?{" "}
+                            Don&apos;t have a passkey?{" "}
                             <a href="/member/passkey/register" className="text-primary hover:underline">
                                 Register one here
                             </a>

@@ -1,3 +1,5 @@
+import { checkRateLimit } from "@/lib/rate-limit"
+import { jwtSecret } from "@/lib/session"
 import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { registrations } from "@/lib/db/schema"
@@ -5,13 +7,17 @@ import { eq } from "drizzle-orm"
 import bcrypt from "bcryptjs"
 import { SignJWT } from "jose/jwt/sign"
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "default-secret-key")
 
 export async function POST(req: Request) {
   try {
-    const { email, password, requireAdmin } = await req.json()
+    const { email, password, requireAdmin } = await req.json().catch(() => ({}))
+    const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown"
+    const limit = await checkRateLimit(`login:${ip}`, { interval: 60000, maxRequests: 15 })
+    if (!limit.success) {
+      return NextResponse.json({ error: "Too many login attempts. Try again shortly." }, { status: 429 })
+    }
 
-    if (!email || !password) {
+    if (typeof email !== "string" || email.length > 255 || typeof password !== "string" || password.length > 1024) {
       return NextResponse.json({ error: "Email and password are required" }, { status: 400 })
     }
 
@@ -52,7 +58,7 @@ export async function POST(req: Request) {
     })
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("24h")
-      .sign(JWT_SECRET)
+      .sign(jwtSecret())
 
     // Create response with cookie
     const response = NextResponse.json({ success: true, role: user.role })

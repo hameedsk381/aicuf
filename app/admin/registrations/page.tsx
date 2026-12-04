@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, Download, Trash2 } from "lucide-react"
 import Link from "next/link"
@@ -25,7 +24,6 @@ interface Registration {
 }
 
 export default function RegistrationsPage() {
-  const router = useRouter()
   const [registrations, setRegistrations] = useState<Registration[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

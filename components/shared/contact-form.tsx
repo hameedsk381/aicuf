@@ -74,7 +74,7 @@ export default function ContactForm() {
 
       {submitSuccess && (
         <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-800 rounded text-sm">
-          Message sent successfully! We'll get back to you soon.
+          Message sent successfully! We&apos;ll get back to you soon.
         </div>
       )}
 

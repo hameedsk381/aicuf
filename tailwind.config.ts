@@ -22,7 +22,7 @@ const config = {
         xs: "420px",
       },
       fontFamily: {
-        sans: ["var(--font-inter)"],
+        sans: ["Inter Variable", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",

@@ -1,10 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import type { voters as voterTable } from "@/lib/db/schema"
+
+type Voter = typeof voterTable.$inferSelect
 
 export default function AdminVotersPage() {
-  const [voters, setVoters] = useState<any[]>([])
+  const [voters, setVoters] = useState<Voter[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [invite, setInvite] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   const load = async () => {
@@ -24,7 +28,7 @@ export default function AdminVotersPage() {
   useEffect(() => { load() }, [])
 
 
-  const updateVoter = async (id: number, updates: any) => {
+  const updateVoter = async (id: number, updates: Partial<Voter>) => {
     setError(null)
     try {
       const res = await fetch("/api/admin/voters", {
@@ -37,6 +41,21 @@ export default function AdminVotersPage() {
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to update voter")
+    }
+  }
+
+  const createInvite = async (id: number) => {
+    setError(null)
+    setInvite("")
+    try {
+      const response = await fetch("/api/admin/voters/enrollment", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.message)
+      setInvite(new URL(`/voter/setup#${result.token}`, window.location.origin).href)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not create setup link")
     }
   }
 
@@ -58,6 +77,10 @@ export default function AdminVotersPage() {
       {error && <div className="p-3 bg-red-50 border border-red-200 text-red-800 text-sm mb-4">{error}</div>}
 
 
+      {invite && <label className="my-4 block max-w-lg text-sm">
+        Share this one-time link with the voter. It expires in 24 hours.
+        <input readOnly value={invite} onFocus={(event) => event.target.select()} className="mt-1 w-full rounded border p-2" />
+      </label>}
       {isLoading ? (
         <div>Loading...</div>
       ) : (
@@ -99,10 +122,11 @@ export default function AdminVotersPage() {
                       <span className={`px-2 py-1 text-xs rounded ${v.status === 'approved' ? 'bg-green-100 text-green-700' : v.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{v.status}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button onClick={() => updateVoter(v.id, { status: 'approved' })} className="px-3 py-1 bg-green-600 text-white">Approve</button>
                         <button onClick={() => updateVoter(v.id, { status: 'pending' })} className="px-3 py-1 bg-gray-600 text-white">Pending</button>
                         <button onClick={() => updateVoter(v.id, { status: 'rejected' })} className="px-3 py-1 bg-orange-600 text-white">Reject</button>
+                        {v.status !== "rejected" && <button onClick={() => createInvite(v.id)} className="px-3 py-1 bg-blue-700 text-white">Setup link</button>}
                         <button onClick={() => deleteVoter(v.id)} className="px-3 py-1 bg-red-600 text-white">Delete</button>
                       </div>
                     </td>

@@ -1,11 +1,16 @@
+import { requireAdmin } from "@/lib/admin-access"
 import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
-import { desc, eq } from "drizzle-orm"
+import { desc, eq, getTableColumns } from "drizzle-orm"
 
-// Note: Authentication is handled by middleware for /admin/* routes
-export async function GET(request: NextRequest) {
+export async function GET() {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   try {
-    const registrations = await db.select().from(schema.registrations)
+    const { password, ...columns } = getTableColumns(schema.registrations)
+    void password
+    const registrations = await db.select(columns).from(schema.registrations)
       .orderBy(desc(schema.registrations.createdAt))
 
     return NextResponse.json({
@@ -14,11 +19,11 @@ export async function GET(request: NextRequest) {
       count: registrations.length,
     })
   } catch (error) {
+    console.error("Admin request failed", error)
     return NextResponse.json(
       {
         success: false,
         message: "Failed to fetch registrations",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     )
@@ -26,6 +31,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   try {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
@@ -45,11 +53,11 @@ export async function DELETE(request: NextRequest) {
       message: "Registration deleted successfully",
     })
   } catch (error) {
+    console.error("Admin request failed", error)
     return NextResponse.json(
       {
         success: false,
         message: "Failed to delete registration",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     )

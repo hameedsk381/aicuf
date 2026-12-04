@@ -8,9 +8,8 @@ FROM base AS deps
 WORKDIR /app
 
 # Copy package files
-COPY package.json bun.lockb* ./
-# The legacy Bun lock predates the passkey and Redis dependencies.
-RUN bun install --no-frozen-lockfile
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
 # Rebuild the source code only when needed
 FROM base AS builder
@@ -31,7 +30,7 @@ ARG NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
 ARG NEXT_PUBLIC_GOOGLE_VERIFICATION_CODE
 ARG NEXT_PUBLIC_RAZORPAY_KEY_ID
 RUN bun run build
-RUN bun build --target=bun scripts/init-storage.ts --outfile=/app/init-storage.js
+RUN bun build --target=bun scripts/init-storage.ts scripts/storage-backup.ts --outdir=/app/ops
 
 # Production image, copy all the files and run next
 FROM base AS runner
@@ -57,7 +56,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # Copy migration files and dependencies for production
 COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=nextjs:nodejs /app/drizzle.config.ts ./drizzle.config.ts
-COPY --from=builder --chown=nextjs:nodejs /app/init-storage.js ./init-storage.js
+COPY --from=builder --chown=nextjs:nodejs /app/ops ./ops
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/migrate.ts ./scripts/migrate.ts
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/create-admin.ts ./scripts/create-admin.ts
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json

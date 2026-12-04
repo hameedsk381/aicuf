@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react"
 import { useForm, FormProvider } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import * as z from "zod"
+import { registrationSchema, type RegistrationFields as FormValues } from "@/lib/registration-schema"
 import { Button } from "@/components/ui/button"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import StepOne from "./step-one"
 import StepTwo from "./step-two"
 import StepThree from "./step-three"
@@ -15,76 +15,8 @@ import PasskeyPrompt from "./passkey-prompt"
 import { useFormPersistence, getSavedFormData } from "@/hooks/use-form-persistence"
 import { FORM_CONSTANTS } from "@/lib/constants"
 
-// Define the form schema
-const formSchema = z.object({
-  applicationType: z.enum(["membership", "leadership"], {
-    message: "Please select an application type",
-  }),
-
-  name: z.string().min(FORM_CONSTANTS.VALIDATION.MIN_NAME_LENGTH, {
-    message: `Name must be at least ${FORM_CONSTANTS.VALIDATION.MIN_NAME_LENGTH} characters`
-  }),
-  gender: z.string().min(1, { message: "Please select your gender" }),
-  registrationNo: z.string().min(1, { message: "Registration number is required" }),
-  course: z.string().min(1, { message: "Course is required" }),
-  age: z.string().min(1, { message: "Age is required" }).refine((val) => {
-    const num = parseInt(val)
-    return num >= FORM_CONSTANTS.VALIDATION.MIN_AGE && num <= FORM_CONSTANTS.VALIDATION.MAX_AGE
-  }, { message: `Age must be between ${FORM_CONSTANTS.VALIDATION.MIN_AGE} and ${FORM_CONSTANTS.VALIDATION.MAX_AGE}` }),
-  instagramId: z.string().optional(),
-  mobileNo: z.string()
-    .min(FORM_CONSTANTS.VALIDATION.MIN_PHONE_LENGTH, {
-      message: `Mobile number must be at least ${FORM_CONSTANTS.VALIDATION.MIN_PHONE_LENGTH} digits`
-    })
-    .regex(/^[0-9]{10,15}$/, { message: "Please enter a valid mobile number (digits only)" }),
-  whatsappNo: z.string()
-    .min(FORM_CONSTANTS.VALIDATION.MIN_PHONE_LENGTH, {
-      message: `WhatsApp number must be at least ${FORM_CONSTANTS.VALIDATION.MIN_PHONE_LENGTH} digits`
-    })
-    .regex(/^[0-9]{10,15}$/, { message: "Please enter a valid WhatsApp number (digits only)" }),
-  emailId: z.string().email({ message: "Please enter a valid email address" }),
-  password: z.string().min(8, {
-    message: "Password must be at least 8 characters"
-  }),
-  confirmPassword: z.string().min(1, {
-    message: "Please confirm your password"
-  }),
-  religion: z.enum(["catholic", "christian", "other"], {
-    message: "Please select your religion",
-  }),
-  address: z.string().min(FORM_CONSTANTS.VALIDATION.MIN_ADDRESS_LENGTH, {
-    message: `Address must be at least ${FORM_CONSTANTS.VALIDATION.MIN_ADDRESS_LENGTH} characters`
-  }),
-
-  // Skills
-  skills: z.array(z.string()).optional(),
-  otherSkills: z.string().optional(),
-
-  // Experience
-  eventExperience: z.string().optional(),
-
-  // Leadership questions (conditional)
-  justSocietyDefinition: z.string().optional(),
-  communicationExample: z.string().optional(),
-  aicufVision: z.string().optional(),
-
-  // Leadership position (conditional)
-  leadershipPosition: z.string().optional(),
-
-  declaration: z.boolean().refine((val) => val === true, {
-    message: "You must agree to the declaration to proceed with your application",
-  }),
-
-  // Additional message
-  additionalMessage: z.string().optional(),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
-  path: ["confirmPassword"],
-});
-
-type FormValues = z.infer<typeof formSchema>
-
 export default function RegistrationForm() {
+  const reduceMotion = useReducedMotion()
   const [currentStep, setCurrentStep] = useState(1)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -95,7 +27,7 @@ export default function RegistrationForm() {
   const [passkeyRegistered, setPasskeyRegistered] = useState(false)
 
   const methods = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(registrationSchema),
     defaultValues: {
       applicationType: "membership",
       skills: [],
@@ -106,7 +38,7 @@ export default function RegistrationForm() {
 
   const { handleSubmit, watch, trigger, reset } = methods
   const applicationType = watch("applicationType")
-  const formData = watch()
+  const draft = { ...watch(), password: undefined, confirmPassword: undefined }
 
   const totalSteps = applicationType === "leadership" ? 4 : 3
 
@@ -119,14 +51,14 @@ export default function RegistrationForm() {
 
   const { clearSavedData } = useFormPersistence(
     FORM_CONSTANTS.STORAGE_KEYS.REGISTRATION_DRAFT,
-    formData,
+    draft,
     !isSubmitted
   )
 
   const restoreDraft = () => {
     const savedData = getSavedFormData<FormValues>(FORM_CONSTANTS.STORAGE_KEYS.REGISTRATION_DRAFT)
     if (savedData) {
-      reset(savedData)
+      reset({ ...savedData, password: "", confirmPassword: "" })
       setShowRestorePrompt(false)
     }
   }
@@ -137,7 +69,7 @@ export default function RegistrationForm() {
   }
 
   const goToNextStep = async () => {
-    let fieldsToValidate: string[] = []
+    let fieldsToValidate: (keyof FormValues)[] = []
 
     switch (currentStep) {
       case 1:
@@ -172,7 +104,7 @@ export default function RegistrationForm() {
         break
     }
 
-    const isValid = await trigger(fieldsToValidate as any)
+    const isValid = await trigger(fieldsToValidate, { shouldFocus: true })
 
     if (isValid) {
       if (currentStep < totalSteps) {
@@ -209,7 +141,7 @@ export default function RegistrationForm() {
       console.log("Registration successful:", result)
       clearSavedData()
 
-      setRegisteredEmail(data.emailId)
+      setRegisteredEmail(data.emailId.toLowerCase())
       setShowPasskeyPrompt(true)
     } catch (error) {
       console.error("Registration error:", error)
@@ -220,9 +152,9 @@ export default function RegistrationForm() {
   }
 
   const variants = {
-    hidden: { opacity: 0, x: 50 },
-    visible: { opacity: 1, x: 0 },
-    exit: { opacity: 0, x: -50 },
+    hidden: { opacity: 0, y: 8 },
+    visible: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: -8 },
   }
 
   // Show passkey prompt after successful registration
@@ -270,7 +202,7 @@ export default function RegistrationForm() {
         </div>
       )}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
           <h2 className="text-2xl font-light text-maroon">
             Application for {applicationType === "membership" ? "Membership" : "Leadership"}
           </h2>
@@ -291,7 +223,7 @@ export default function RegistrationForm() {
             animate="visible"
             exit="exit"
             variants={variants}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
           >
             {currentStep === 1 && <StepOne />}
             {currentStep === 2 && <StepTwo />}
@@ -300,9 +232,10 @@ export default function RegistrationForm() {
           </motion.div>
         </AnimatePresence>
 
+        <p className="sr-only" role="status">Step {currentStep} of {totalSteps}</p>
         {submitError && (
           <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
-            <p className="text-sm">{submitError}</p>
+            <p className="text-sm" role="alert">{submitError}</p>
           </div>
         )}
 

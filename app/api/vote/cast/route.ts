@@ -1,83 +1,71 @@
 import { NextRequest, NextResponse } from "next/server"
-import { db, schema } from "@/lib/db"
-import { votes } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
-import { sanitizeInput } from "@/lib/sanitize"
+import { z } from "zod"
+import { db, schema } from "@/lib/db"
+import { CURRENT_ELECTION_ID } from "@/lib/election"
+import { readSession } from "@/lib/session"
 
-export async function POST(req: NextRequest) {
+const ballotSchema = z.object({
+  voterId: z.string().min(1).max(255),
+  selections: z.array(z.object({
+    position: z.string().min(1).max(100),
+    nominationId: z.union([z.number().int().positive(), z.string().regex(/^[1-9]\d*$/)]).transform(Number),
+  })).min(1).max(100),
+})
+
+function failure(message: string, status: number) {
+  return NextResponse.json({ success: false, message }, { status })
+}
+
+export async function POST(request: NextRequest) {
+  const session = await readSession(request.cookies.get("voterToken")?.value)
+  if (!session || typeof session.id !== "number" || typeof session.voterId !== "string") {
+    return failure("Authentication required", 401)
+  }
+
+  const parsed = ballotSchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return failure("Invalid ballot", 400)
+  const { voterId, selections } = parsed.data
+  if (voterId !== session.voterId) return failure("Voter ID mismatch", 403)
+  if (new Set(selections.map(({ position }) => position)).size !== selections.length) {
+    return failure("Choose at most one candidate per position", 400)
+  }
+
+  const voterDbId = session.id
   try {
-    const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'default-secret-key')
-    const { jwtVerify } = await import('jose/jwt/verify')
-    const token = req.cookies.get('voterToken')?.value
-    if (!token) {
-      return NextResponse.json({ success: false, message: 'Authentication required' }, { status: 401 })
-    }
+    return await db.transaction(async (tx) => {
+      const [voter] = await tx.select().from(schema.voters)
+        .where(eq(schema.voters.id, voterDbId)).for("share")
+      if (!voter || voter.status !== "approved") return failure("Voter not approved", 403)
 
-    const { payload } = await jwtVerify(token, JWT_SECRET)
-    const authVoterId = payload.voterId as string
-    const authId = payload.id as number
-
-    const body = await req.json()
-    const voterId = sanitizeInput(body.voterId || '')
-    const selections = Array.isArray(body.selections) ? body.selections : []
-
-    if (!voterId || selections.length === 0) {
-      return NextResponse.json({ success: false, message: 'voterId and selections are required' }, { status: 400 })
-    }
-
-    if (voterId !== authVoterId) {
-      return NextResponse.json({ success: false, message: 'Voter ID mismatch' }, { status: 403 })
-    }
-
-    const voter = await db.query.voters.findFirst({ where: eq(schema.voters.id, authId) })
-    if (!voter || voter.status !== 'approved') {
-      return NextResponse.json({ success: false, message: 'Voter not approved' }, { status: 403 })
-    }
-
-    const existing = await db.select().from(votes).where(eq(votes.voterId, authId))
-    if (existing.length > 0) {
-      return NextResponse.json({ success: false, message: 'You have already submitted your ballot' }, { status: 409 })
-    }
-
-    const approved = await db.select().from(schema.nominations).where(eq(schema.nominations.status, 'approved'))
-    const byId: Record<number, { contestingFor: string }> = {}
-    for (const n of approved as Array<{ id: number; contestingFor: string }>) {
-      byId[n.id] = { contestingFor: n.contestingFor }
-    }
-
-    const positionsSeen = new Set<string>()
-    for (const sel of selections) {
-      const pos = sanitizeInput(sel.position || '')
-      const nomId = parseInt(sel.nominationId)
-      if (!pos || !nomId) {
-        return NextResponse.json({ success: false, message: 'Invalid selection payload' }, { status: 400 })
+      const approved = await tx.select().from(schema.nominations)
+        .where(eq(schema.nominations.status, "approved")).for("share")
+      const byId = new Map(approved.map((candidate) => [candidate.id, candidate.contestingFor]))
+      const counts = new Map<string, number>()
+      for (const candidate of approved) {
+        counts.set(candidate.contestingFor, (counts.get(candidate.contestingFor) ?? 0) + 1)
       }
-      if (positionsSeen.has(pos)) {
-        return NextResponse.json({ success: false, message: 'Duplicate position in selections' }, { status: 400 })
+      const contestedPositions = [...counts.values()].filter((count) => count > 1).length
+      if (selections.length !== contestedPositions) return failure("Choose a candidate for each contested position", 400)
+      if (selections.some(({ position, nominationId }) =>
+        byId.get(nominationId) !== position || (counts.get(position) ?? 0) < 2)) {
+        return failure("Invalid candidate for position", 400)
       }
-      positionsSeen.add(pos)
-      const nom = byId[nomId]
-      if (!nom || nom.contestingFor !== pos) {
-        return NextResponse.json({ success: false, message: 'Invalid nomination for position' }, { status: 400 })
-      }
-    }
 
-    const values: Array<{ voterId: number; position: string; nominationId: number; createdAt: Date }> = selections.map((sel: { position: string; nominationId: number | string }) => ({
-      voterId: authId,
-      position: sanitizeInput(sel.position),
-      nominationId: typeof sel.nominationId === 'string' ? parseInt(sel.nominationId) : sel.nominationId,
-      createdAt: new Date(),
-    }))
+      const [ballot] = await tx.insert(schema.ballots)
+        .values({ electionId: CURRENT_ELECTION_ID, voterId: voterDbId })
+        .onConflictDoNothing().returning()
+      if (!ballot) return failure("You have already submitted your ballot", 409)
 
-    if (values.length === 0) {
-      return NextResponse.json({ success: false, message: 'No valid selections to record' }, { status: 400 })
-    }
-
-    await db.insert(votes).values(values)
-
-    return NextResponse.json({ success: true })
+      await tx.insert(schema.votes).values(selections.map((selection) => ({
+        ...selection,
+        voterId: voterDbId,
+        electionId: CURRENT_ELECTION_ID,
+      })))
+      return NextResponse.json({ success: true })
+    })
   } catch (error) {
-    return NextResponse.json({ success: false, message: 'Failed to cast vote', error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
+    console.error("Ballot submission failed", error)
+    return failure("Failed to cast vote", 500)
   }
 }
-// using typed table export from schema

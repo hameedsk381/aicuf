@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calendar, MapPin, Filter } from "lucide-react"
 
 interface EventFiltersProps {
+  events: { location: string; date: string; type: string }[]
   onFilterChange: (filters: EventFilters) => void
 }
 
@@ -15,7 +16,7 @@ export interface EventFilters {
   type: string
 }
 
-export default function EventFilters({ onFilterChange }: EventFiltersProps) {
+export default function EventFilters({ events, onFilterChange }: EventFiltersProps) {
   const [filters, setFilters] = useState<EventFilters>({
     location: "all",
     month: "all",
@@ -40,6 +41,10 @@ export default function EventFilters({ onFilterChange }: EventFiltersProps) {
 
   const hasActiveFilters = Object.values(filters).some(v => v !== "all")
 
+  const locations = [...new Set(events.map(({ location }) => location).filter(Boolean))].sort()
+  const months = [...new Set(events.map(({ date }) => date.slice(0, 7)))].sort()
+  const types = [...new Set(events.map(({ type }) => type))].sort()
+
   return (
     <div className="bg-blue-50 border border-primary/10 rounded-lg p-6 mb-8">
       <div className="flex items-center gap-2 mb-4">
@@ -54,16 +59,12 @@ export default function EventFilters({ onFilterChange }: EventFiltersProps) {
             Location
           </label>
           <Select value={filters.location} onValueChange={(value) => handleFilterChange("location", value)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Location">
               <SelectValue placeholder="All Locations" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Locations</SelectItem>
-              <SelectItem value="hyderabad">Hyderabad</SelectItem>
-              <SelectItem value="chennai">Chennai</SelectItem>
-              <SelectItem value="bangalore">Bangalore</SelectItem>
-              <SelectItem value="vijayawada">Vijayawada</SelectItem>
-              <SelectItem value="mumbai">Mumbai</SelectItem>
+              {locations.map((location) => <SelectItem key={location} value={location}>{location}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -74,16 +75,16 @@ export default function EventFilters({ onFilterChange }: EventFiltersProps) {
             Month
           </label>
           <Select value={filters.month} onValueChange={(value) => handleFilterChange("month", value)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Month">
               <SelectValue placeholder="All Months" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Months</SelectItem>
-              <SelectItem value="2025-06">June 2025</SelectItem>
-              <SelectItem value="2025-07">July 2025</SelectItem>
-              <SelectItem value="2025-08">August 2025</SelectItem>
-              <SelectItem value="2025-09">September 2025</SelectItem>
-              <SelectItem value="2026-01">January 2026</SelectItem>
+              {months.map((month) => (
+                <SelectItem key={month} value={month}>
+                  {new Date(month + "-01T00:00:00").toLocaleDateString("en", { month: "long", year: "numeric" })}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -93,16 +94,12 @@ export default function EventFilters({ onFilterChange }: EventFiltersProps) {
             Event Type
           </label>
           <Select value={filters.type} onValueChange={(value) => handleFilterChange("type", value)}>
-            <SelectTrigger>
+            <SelectTrigger aria-label="Event type">
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="camp">Leadership Camp</SelectItem>
-              <SelectItem value="conference">Conference</SelectItem>
-              <SelectItem value="dialogue">Dialogue</SelectItem>
-              <SelectItem value="campaign">Campaign</SelectItem>
-              <SelectItem value="cultural">Cultural Event</SelectItem>
+              {types.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

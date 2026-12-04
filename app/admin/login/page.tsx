@@ -1,14 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Lock, Loader2 } from "lucide-react"
 
 export default function AdminLoginPage() {
-  const router = useRouter()
   const [credentials, setCredentials] = useState({
     email: "",
     password: "",
@@ -109,7 +107,7 @@ export default function AdminLoginPage() {
           </form>
 
           <p className="text-xs text-center text-muted-foreground mt-6">
-            For security reasons, please contact the administrator if you've forgotten your credentials.
+            For security reasons, please contact the administrator if you&apos;ve forgotten your credentials.
           </p>
         </div>
       </div>

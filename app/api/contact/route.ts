@@ -6,17 +6,17 @@ import { db, schema } from "@/lib/db"
 import * as z from "zod"
 
 const contactSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  subject: z.string().min(3, "Subject must be at least 3 characters"),
-  message: z.string().min(10, "Message must be at least 10 characters"),
+  name: z.string().trim().max(255).min(2, "Name must be at least 2 characters"),
+  email: z.string().trim().max(255).email("Invalid email address"),
+  subject: z.string().trim().max(500).min(3, "Subject must be at least 3 characters"),
+  message: z.string().trim().max(5000).min(10, "Message must be at least 10 characters"),
 })
 
 export async function POST(request: NextRequest) {
   try {
     const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown"
     
-    const rateLimitResult = checkRateLimit(`contact:${ip}`, RATE_LIMIT.CONTACT)
+    const rateLimitResult = await checkRateLimit(`contact:${ip}`, RATE_LIMIT.CONTACT)
 
     if (!rateLimitResult.success) {
       logger.warn("Contact rate limit exceeded", { ip })
@@ -37,18 +37,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const rawData = await request.json()
+    const rawData = await request.json().catch(() => null)
     const data = contactSchema.parse(rawData)
-
-    logger.info("Contact submission received", {
-      name: data.name,
-      email: data.email,
-      subject: data.subject,
-    })
 
     const [contact] = await db.insert(schema.contacts).values({
       ...data,
-      status: "new",
+      status: "unread",
     }).returning()
 
     logger.info("Contact saved to database", {
@@ -83,7 +77,7 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         message: "Failed to send message",
-        error: error instanceof Error ? error.message : "Unknown error",
+
       },
       { status: 500 }
     )

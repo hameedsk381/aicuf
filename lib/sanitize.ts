@@ -18,7 +18,6 @@ export function sanitizePhoneNumber(phone: string): string {
 }
 
 export function sanitizeHtml(html: string): string {
-  const allowedTags = ['b', 'i', 'em', 'strong', 'p', 'br']
   let sanitized = html
 
   sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
@@ -29,7 +28,7 @@ export function sanitizeHtml(html: string): string {
   return sanitized
 }
 
-export function validateAndSanitizeRegistrationData(data: any) {
+export function validateAndSanitizeRegistrationData(data: import("./registration-schema").RegistrationFields) {
   return {
     applicationType: data.applicationType,
     name: sanitizeInput(data.name),
@@ -40,7 +39,7 @@ export function validateAndSanitizeRegistrationData(data: any) {
     instagramId: data.instagramId ? sanitizeInput(data.instagramId) : undefined,
     mobileNo: sanitizePhoneNumber(data.mobileNo),
     whatsappNo: sanitizePhoneNumber(data.whatsappNo),
-    emailId: sanitizeEmail(data.emailId),
+    emailId: data.emailId.toLowerCase(),
     password: data.password, // Pass through without sanitization (will be hashed)
     confirmPassword: data.confirmPassword, // Only for validation, not stored
     religion: data.religion,

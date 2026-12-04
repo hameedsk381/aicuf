@@ -64,12 +64,10 @@ export default function NominationForm() {
     register,
     handleSubmit,
     formState: { errors },
-    watch,
   } = useForm<NominationFormData>({
     resolver: zodResolver(nominationSchema),
   })
 
-  const nocFile = watch("nocFile")
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -237,7 +235,7 @@ export default function NominationForm() {
               id="nocFile"
               type="file"
               onChange={handleFileChange}
-              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              accept=".pdf,.jpg,.jpeg,.png"
               className="sr-only"
             />
             <label
@@ -255,7 +253,7 @@ export default function NominationForm() {
             </label>
           </div>
           <p className="text-xs text-muted-foreground">
-            Supported formats: PDF, DOC, DOCX, JPG, PNG
+            Supported formats: PDF, JPG, PNG
           </p>
           {errors.nocFile && (
             <p className="text-xs text-red-600">

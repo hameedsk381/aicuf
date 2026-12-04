@@ -26,7 +26,7 @@ export function HistorySection() {
         <h4 className="text-xl font-light text-primary mb-4">INTRODUCTION</h4>
 
         <p className="text-muted-foreground font-extralight mb-4">
-          In the story of post-independence India's social movements, the journey of the All India Catholic University
+          In the story of post-independence India&apos;s social movements, the journey of the All India Catholic University
           Federation (AICUF) in Andhra Pradesh stands as a testament to the power of student activism guided by faith
           and justice. Born in a time when India was still finding its national identity and the Catholic Church was
           beginning to engage more deeply with social realities, AICUF in Andhra Pradesh emerged as a bridge between
@@ -46,8 +46,8 @@ export function HistorySection() {
           social consciousness in India. The movement began with traditional Catholic Action approaches but gradually
           embraced a more radical understanding of the Gospel that called for solidarity with the oppressed,
           particularly the Dalits, who form a significant portion of the Christian population in Andhra Pradesh. This
-          transition from piety to prophetic witness would eventually culminate in what one observer called "The Brewing
-          of a Dalit Storm" that would challenge not only societal injustices but also the Church's own complicity in
+          transition from piety to prophetic witness would eventually culminate in what one observer called &quot;The Brewing
+          of a Dalit Storm&quot; that would challenge not only societal injustices but also the Church&apos;s own complicity in
           caste discrimination.
         </p>
 

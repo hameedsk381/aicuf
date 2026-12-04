@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun x tsc --noEmit
+      - name: Create isolated Compose credentials
+        run: |
+          cat > .env.ci.local <<EOF
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          RUSTFS_ACCESS_KEY=$(openssl rand -hex 12)
+          RUSTFS_SECRET_KEY=$(openssl rand -hex 24)
+          JWT_SECRET=$(openssl rand -hex 32)
+          ADMIN_EMAIL=admin@example.test
+          ADMIN_PASSWORD=$(openssl rand -hex 20)
+          NEXT_PUBLIC_SITE_URL=http://localhost:3000
+          EOF
+      - name: Build and start the stack
+        run: docker compose --env-file .env.ci.local up --build --wait --wait-timeout 180
+      - name: Smoke-test access controls, uploads, content and voting
+        run: node --env-file=.env.ci.local scripts/smoke-compose.mjs
+      - name: Verify database restore
+        run: |
+          docker compose --env-file .env.ci.local exec -T postgres pg_dump -U aicuf -Fc aicuf > postgres.dump
+          docker compose --env-file .env.ci.local exec -T postgres createdb -U aicuf aicuf_restore_test
+          docker compose --env-file .env.ci.local exec -T postgres pg_restore --exit-on-error -U aicuf -d aicuf_restore_test < postgres.dump
+          docker compose --env-file .env.ci.local exec -T postgres psql -v ON_ERROR_STOP=1 -U aicuf -d aicuf_restore_test -c 'select count(*) from ballots'
+      - name: Verify object restore
+        run: |
+          docker compose --env-file .env.ci.local exec -T web bun /app/ops/storage-backup.js backup > objects.jsonl
+          test -s objects.jsonl
+          docker compose --env-file .env.ci.local exec -T -e S3_BUCKET_NAME=aicuf-restore-test web bun /app/ops/storage-backup.js restore < objects.jsonl
+          docker compose --env-file .env.ci.local exec -T -e S3_BUCKET_NAME=aicuf-restore-test web bun /app/ops/storage-backup.js backup > restored.jsonl
+          cmp objects.jsonl restored.jsonl
+      - name: Show Compose diagnostics
+        if: failure()
+        run: docker compose --env-file .env.ci.local logs --tail 100
+      - name: Remove the disposable stack
+        if: always()
+        run: |
+          if [ -f .env.ci.local ]; then
+            docker compose --env-file .env.ci.local down -v
+          fi

@@ -1,3 +1,5 @@
+import { siteConfig } from "@/lib/config"
+import { listPublishedContent } from "@/lib/content"
 import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import PageHeader from "@/components/shared/page-header"
@@ -13,76 +15,15 @@ export const metadata = {
   openGraph: {
     title: "News & Updates | APTSAICUF",
     description: "Latest news, updates, and announcements from APTSAICUF.",
-    url: "https://aptsaicuf.org/news",
+    url: new URL("/news", siteConfig.url).href,
     type: "website",
   },
 }
 
-export default function NewsPage() {
-  const newsArticles = [
-    {
-      id: 1,
-      title: "APTSAICUF Celebrates 100 Years of Student Activism",
-      excerpt: "As we mark our centennial year, we reflect on a century of empowering students to be agents of social change through faith, justice, and leadership.",
-      date: "2024-10-10",
-      author: "APTSAICUF Team",
-      category: "Celebration",
-      image: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/aicuf1-owoq2CuFOpRHrTCHMmVcaJl9tmK08g.jpeg",
-      slug: "centennial-celebration",
-    },
-    {
-      id: 2,
-      title: "Successful Drug Awareness Campaign Reaches 500+ Students",
-      excerpt: "Our #DRUGFREE365 campaign made a significant impact, educating students across multiple campuses about substance abuse prevention.",
-      date: "2024-09-25",
-      author: "Campaign Team",
-      category: "Social Initiative",
-      image: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202025-05-18%20at%204.58.1-laM6KEOcXevAzwId6tbkOQDE3y0KMn.jpeg",
-      slug: "drug-awareness-campaign",
-    },
-    {
-      id: 3,
-      title: "VASUDHAIVA 2025: Cultural Festival Showcases Student Talent",
-      excerpt: "The annual cultural festival brought together students from across the region to celebrate diversity through music, dance, and drama.",
-      date: "2025-01-29",
-      author: "Cultural Committee",
-      category: "Events",
-      image: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202025-05-18%20at%204.58.08%20PM-jEtMoapURWvv8VFzvHmhIQkMrXDzcH.jpeg",
-      slug: "vasudhaiva-2025",
-    },
-    {
-      id: 4,
-      title: "Leadership Training Program Graduates 150 Student Leaders",
-      excerpt: "Our annual leadership development program equipped students with critical skills in social analysis, community organizing, and advocacy.",
-      date: "2024-06-20",
-      author: "Leadership Team",
-      category: "Training",
-      image: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202025-05-18%20at%204.58-o2eNrP3v7W6Se9JYGuWfNdpch3HQbg.jpeg",
-      slug: "leadership-training-2024",
-    },
-    {
-      id: 5,
-      title: "Flood Relief Efforts: APTSAICUF Members Serve Affected Communities",
-      excerpt: "Our members mobilized quickly to provide relief supplies and support to communities affected by recent flooding in the region.",
-      date: "2024-08-15",
-      author: "Service Team",
-      category: "Social Service",
-      image: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/aicuf5-bkf0Kxo0FK4XG4BNigyOZ3l0EinUE2.jpeg",
-      slug: "flood-relief-2024",
-    },
-    {
-      id: 6,
-      title: "New Chapter Established at St. Joseph's College",
-      excerpt: "We're excited to welcome our newest chapter, expanding APTSAICUF's reach and impact to more students across the region.",
-      date: "2024-07-12",
-      author: "Expansion Team",
-      category: "Announcements",
-      image: "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202024-05-18%20at%204.58.08%20PM-igdHve2uOiZdR0qGHkZVQ5QU2irlwr.jpeg",
-      slug: "new-chapter-josephs",
-    },
-  ]
+export const dynamic = "force-dynamic"
 
-  const categories = ["All", "Celebration", "Social Initiative", "Events", "Training", "Social Service", "Announcements"]
+export default async function NewsPage() {
+  const newsArticles = await listPublishedContent("news")
 
   return (
     <div className="flex flex-col min-h-screen bg-white">
@@ -101,9 +42,10 @@ export default function NewsPage() {
               subtitle="Stay Connected"
             />
 
+            {newsArticles.length === 0 && <p>No news has been published yet.</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {newsArticles.map((article) => {
-                const articleDate = new Date(article.date)
+                const articleDate = new Date(article.date + "T00:00:00")
                 const formattedDate = articleDate.toLocaleDateString('en-US', {
                   year: 'numeric',
                   month: 'long',
@@ -117,7 +59,7 @@ export default function NewsPage() {
                   >
                     <div className="relative h-48 overflow-hidden">
                       <Image
-                        src={article.image}
+                        src={article.image || "/carousel-image-1.jpeg"}
                         alt={article.title}
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -146,7 +88,7 @@ export default function NewsPage() {
                       </h3>
 
                       <p className="text-muted-foreground font-extralight line-clamp-3 mb-4">
-                        {article.excerpt}
+                        {article.summary}
                       </p>
 
                       <Link

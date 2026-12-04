@@ -168,7 +168,7 @@ export default function ProgramsPage() {
                     <li className="flex items-start gap-2">
                       <ArrowRight className="h-4 w-4 text-primary mt-1" />
                       <span className="font-extralight">
-                        Catholic Social Teaching Workshops: Exploring the Church's teachings on social justice
+                        Catholic Social Teaching Workshops: Exploring the Church&apos;s teachings on social justice
                       </span>
                     </li>
                   </ul>

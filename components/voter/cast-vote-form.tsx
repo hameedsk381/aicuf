@@ -7,7 +7,7 @@ import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/brow
 
 export default function CastVoteForm() {
   const [voterId, setVoterId] = useState("")
-  const [step, setStep] = useState<"id" | "auth" | "vote" | "done">("id")
+  const [step, setStep] = useState<"id" | "vote" | "done">("id")
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [positions, setPositions] = useState<{ position: string; candidates: { id: number; name: string; unitName: string }[] }[]>([])
@@ -17,7 +17,6 @@ export default function CastVoteForm() {
     setIsLoading(true)
     setError(null)
     try {
-      console.log('Starting passkey authentication for voter:', voterId)
 
       const optsRes = await fetch("/api/auth/passkey/voter/login", {
         method: "POST",
@@ -28,26 +27,19 @@ export default function CastVoteForm() {
       const raw = await optsRes.json()
 
       if (!optsRes.ok) {
-        console.error('Failed to get passkey options:', raw)
+
         throw new Error(raw.error || "Failed to get options")
       }
 
       const opts = raw?.challenge ? raw : (raw?.optionsJSON ?? raw?.options ?? raw?.publicKey ?? raw?.requestOptions)
       if (!opts?.challenge) {
-        console.error('Invalid authentication options structure:', raw)
+
         throw new Error("Invalid authentication options")
       }
 
-      console.log('Received authentication options:', {
-        rpId: (opts as any).rpId,
-        allowCredentialsCount: (opts as any).allowCredentials?.length || 0
-      })
-
       const { startAuthentication } = await import("@simplewebauthn/browser")
 
-      console.log('Calling browser passkey API...')
       const authResp = await startAuthentication({ optionsJSON: opts as PublicKeyCredentialRequestOptionsJSON })
-      console.log('Browser returned authentication response')
 
       const verifyRes = await fetch("/api/auth/passkey/voter/login", {
         method: "POST",
@@ -58,12 +50,12 @@ export default function CastVoteForm() {
       const verifyData = await verifyRes.json()
       if (!verifyRes.ok) throw new Error(verifyData.error || "Passkey authentication failed")
 
-      console.log('Authentication successful')
       // Load election options
       const optionsRes = await fetch('/api/election/options')
       const optionsData = await optionsRes.json()
       if (!optionsRes.ok || !optionsData.success) throw new Error(optionsData.message || 'Failed to load election options')
       const positionsLoaded = optionsData.positions as Array<{ position: string; candidates: { id: number; name: string; unitName: string }[] }>
+      if (!positionsLoaded.length) throw new Error("There are no contested positions open for voting.")
       setPositions(positionsLoaded)
       const init: Record<string, number | null> = {}
       for (const p of positionsLoaded) {
@@ -86,7 +78,7 @@ export default function CastVoteForm() {
       const res = await fetch("/api/vote/cast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voterId, selections: Object.entries(selections).map(([position, nominationId]) => ({ position, nominationId })) }),
+        body: JSON.stringify({ voterId: voterId.trim().toUpperCase(), selections: Object.entries(selections).filter(([, nominationId]) => nominationId !== null).map(([position, nominationId]) => ({ position, nominationId })) }),
         credentials: "include",
       })
       const data = await res.json()
@@ -108,7 +100,7 @@ export default function CastVoteForm() {
 
     return (
       <div className="space-y-6">
-        <div className="p-4 bg-green-50 border border-green-200 text-green-900">
+        <div role="status" className="p-4 bg-green-50 border border-green-200 text-green-900">
           <div className="text-sm">Thank you for voting. Your ballot has been recorded.</div>
           <div className="text-xs text-green-800 mt-1">You cannot change your vote after submission.</div>
         </div>
@@ -144,7 +136,7 @@ export default function CastVoteForm() {
 
   return (
     <div className="grid gap-6">
-      {error && <div className="p-3 bg-red-50 border border-red-200 text-red-800 text-sm"><strong>Error:</strong> {error}</div>}
+      {error && <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-800 text-sm"><strong>Error:</strong> {error}</div>}
       {step === "id" && (
         <>
           <div className="grid gap-2">
@@ -163,8 +155,8 @@ export default function CastVoteForm() {
         <>
           <div className="grid gap-6">
             {positions.map(p => (
-              <div key={p.position} className="grid gap-2">
-                <label className="text-sm font-light">{p.position}</label>
+              <fieldset key={p.position} className="grid gap-2">
+                <legend className="mb-2 text-sm font-medium">{p.position}</legend>
                 <div className="grid gap-2">
                   {p.candidates.map(c => (
                     <label key={c.id} className="flex items-center gap-2">
@@ -179,7 +171,7 @@ export default function CastVoteForm() {
                     </label>
                   ))}
                 </div>
-              </div>
+              </fieldset>
             ))}
           </div>
 

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-access"
 import { NextRequest, NextResponse } from "next/server"
 import { getStorageClient, BUCKET_NAME } from "@/lib/storage"
 
@@ -5,6 +6,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { path: string[] } }
 ) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   try {
     const filePath = params.path.join("/")
 
@@ -38,14 +42,19 @@ export async function GET(
 
     // Determine if this is a download or view request
     const download = request.nextUrl.searchParams.get("download")
-    const filename = filePath.split("/").pop() || "file"
+    const filename = (filePath.split("/").pop() || "file").replace(/[^a-zA-Z0-9._-]/g, "_")
 
     // Set appropriate headers
     const headers = new Headers()
-    headers.set("Content-Type", stat.metaData["content-type"] || "application/octet-stream")
+    const storedType = stat.metaData["content-type"]
+    const type = ["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"].includes(storedType)
+      ? storedType : "application/octet-stream"
+    headers.set("Content-Type", type)
+    headers.set("X-Content-Type-Options", "nosniff")
+    headers.set("Cache-Control", "private, no-store")
     headers.set("Content-Length", buffer.length.toString())
 
-    if (download === "true") {
+    if (download === "true" || type === "application/octet-stream") {
       headers.set("Content-Disposition", `attachment; filename="${filename}"`)
     } else {
       headers.set("Content-Disposition", `inline; filename="${filename}"`)
@@ -58,7 +67,7 @@ export async function GET(
   } catch (error) {
     console.error("Error fetching file from object storage:", error)
 
-    if ((error as any).code === "NoSuchKey") {
+    if ((error as { code?: string }).code === "NoSuchKey") {
       return NextResponse.json(
         { error: "File not found" },
         { status: 404 }

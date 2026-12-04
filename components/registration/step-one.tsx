@@ -9,11 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form"
 
 export default function StepOne() {
-  const {
-    register,
-    formState: { errors },
-    control,
-  } = useFormContext()
+  const { control } = useFormContext()
 
   return (
     <div className="space-y-6">

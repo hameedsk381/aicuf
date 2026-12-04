@@ -1,37 +1,45 @@
-import { logger } from './logger'
+import nodemailer from "nodemailer"
+import { logger } from "./logger"
 
 interface EmailOptions {
   to: string
   subject: string
   html: string
-  from?: string
 }
 
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
+  const host = process.env.SMTP_HOST?.trim()
+  if (!host) return false
+
+  const from = process.env.EMAIL_FROM?.trim()
+  const user = process.env.SMTP_USER
+  const pass = process.env.SMTP_PASSWORD
+  const port = Number(process.env.SMTP_PORT || "587")
+  const secureSetting = process.env.SMTP_SECURE?.trim()
+  if (!from || Boolean(user) !== Boolean(pass) || !Number.isInteger(port) || port < 1 || port > 65535 ||
+      (secureSetting && secureSetting !== "true" && secureSetting !== "false")) {
+    logger.warn("SMTP configuration is incomplete or invalid")
+    return false
+  }
+
+  const secure = secureSetting ? secureSetting === "true" : port === 465
   try {
-    // TODO: Integrate with email service (Resend, SendGrid, etc.)
-    // Example with Resend:
-    // const resend = new Resend(process.env.RESEND_API_KEY)
-    // await resend.emails.send({
-    //   from: options.from || 'APTSAICUF <noreply@aptsaicuf.org>',
-    //   to: options.to,
-    //   subject: options.subject,
-    //   html: options.html,
-    // })
-
-    logger.info('Email sent', {
-      to: options.to,
-      subject: options.subject,
+    const transport = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      requireTLS: !secure,
+      auth: user && pass ? { user, pass } : undefined,
+      dnsTimeout: 5000,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 5000,
     })
-
-    return true
+    const result = await transport.sendMail({ from, ...options })
+    return result.accepted.length > 0
   } catch (error) {
-    logger.error('Failed to send email', {
-      to: options.to,
-      subject: options.subject,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    }, error as Error)
-    
+    const { code, responseCode } = error as { code?: string; responseCode?: number }
+    logger.warn("SMTP delivery failed", { code, responseCode })
     return false
   }
 }
@@ -80,7 +88,7 @@ export function getRegistrationConfirmationEmail(data: {
               <li>Connect with us on social media</li>
             </ul>
 
-            <a href="https://aptsaicuf.org/events" class="button">View Upcoming Events</a>
+            <a href="https://aptsaicuf.com/events" class="button">View Upcoming Events</a>
 
             <p>If you have any questions, please don't hesitate to contact us at info@aptsaicuf.org</p>
           </div>
@@ -94,7 +102,7 @@ export function getRegistrationConfirmationEmail(data: {
   `
 }
 
-export function getNewsletterWelcomeEmail(email: string): string {
+export function getNewsletterWelcomeEmail(): string {
   return `
     <!DOCTYPE html>
     <html>
@@ -128,7 +136,7 @@ export function getNewsletterWelcomeEmail(email: string): string {
             <p>Stay connected with us and be part of our mission to empower students across Andhra Pradesh and Telangana!</p>
           </div>
           <div class="footer">
-            <p>You can unsubscribe at any time by clicking <a href="https://aptsaicuf.org/unsubscribe?email=${email}">here</a>.</p>
+            <p>To unsubscribe, email <a href="mailto:info@aptsaicuf.com">info@aptsaicuf.com</a>.</p>
             <p>&copy; ${new Date().getFullYear()} APTSAICUF. All rights reserved.</p>
           </div>
         </div>

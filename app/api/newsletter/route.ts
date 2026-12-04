@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkRateLimit } from "@/lib/rate-limit"
-import { sanitizeEmail } from "@/lib/sanitize"
+import { z } from "zod"
+import { db, schema } from "@/lib/db"
 import { RATE_LIMIT } from "@/lib/constants"
-import { logger } from "@/lib/logger"
 import { sendEmail, getNewsletterWelcomeEmail } from "@/lib/email"
 
 export async function POST(request: NextRequest) {
   try {
     const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown"
     
-    const rateLimitResult = checkRateLimit(`newsletter:${ip}`, RATE_LIMIT.NEWSLETTER)
+    const rateLimitResult = await checkRateLimit(`newsletter:${ip}`, RATE_LIMIT.NEWSLETTER)
 
     if (!rateLimitResult.success) {
       return NextResponse.json(
@@ -28,32 +28,21 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const data = await request.json()
-    const email = sanitizeEmail(data.email || '')
-
-    if (!email || !email.includes("@")) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Please provide a valid email address",
-        },
-        { status: 400 }
-      )
+    const parsed = z.object({ email: z.string().trim().max(255).email().toLowerCase() })
+      .safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, message: "Please provide a valid email address" }, { status: 400 })
     }
-
-    console.log("Newsletter subscription:", {
-      email,
-      timestamp: new Date().toISOString(),
-    })
-
-    // Send welcome email
-    const emailHtml = getNewsletterWelcomeEmail(email)
-    
-    await sendEmail({
-      to: email,
-      subject: 'Welcome to APTSAICUF Newsletter',
-      html: emailHtml,
-    })
+    const { email } = parsed.data
+    const [subscription] = await db.insert(schema.newsletters).values({ email })
+      .onConflictDoNothing().returning({ id: schema.newsletters.id })
+    if (subscription) {
+      await sendEmail({
+        to: email,
+        subject: "Welcome to APTSAICUF Newsletter",
+        html: getNewsletterWelcomeEmail(),
+      })
+    }
 
     return NextResponse.json({
       success: true,
@@ -73,7 +62,7 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         message: "Failed to subscribe to newsletter",
-        error: error instanceof Error ? error.message : "Unknown error",
+
       },
       { status: 500 }
     )

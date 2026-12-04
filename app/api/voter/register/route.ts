@@ -1,20 +1,17 @@
+import { randomUUID } from "node:crypto"
+import { allowPasskeyEnrollment } from "@/lib/enrollment"
 import { NextRequest, NextResponse } from "next/server"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { RATE_LIMIT } from "@/lib/constants"
 import { logger } from "@/lib/logger"
 import { db, schema } from "@/lib/db"
-import bcrypt from "bcryptjs"
-import { sanitizeInput, sanitizePhoneNumber } from "@/lib/sanitize"
-
-function generateVoterId() {
-  const rand = Math.floor(1000 + Math.random() * 9000)
-  return `VOTER-${Date.now()}-${rand}`
-}
+import { z } from "zod"
+import { sanitizePhoneNumber } from "@/lib/sanitize"
 
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown"
-    const rate = checkRateLimit(`voter-register:${ip}`, RATE_LIMIT.REGISTRATION)
+    const rate = await checkRateLimit(`voter-register:${ip}`, RATE_LIMIT.REGISTRATION)
     if (!rate.success) {
       return NextResponse.json(
         { success: false, message: "Too many registration attempts. Please try again later." },
@@ -29,39 +26,27 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const body = await req.json()
-    const name = sanitizeInput(body.name || "")
-    const designation = sanitizeInput(body.designation || "")
-    const unitName = sanitizeInput(body.unitName || "")
-    const mobileNo = sanitizePhoneNumber(body.mobileNo || "")
-    if (!name || !designation || !unitName || !mobileNo) {
-      return NextResponse.json(
-        { success: false, message: "All fields are required" },
-        { status: 400 }
-      )
+    const input = z.object({
+      name: z.string().trim().min(1).max(255),
+      designation: z.string().trim().min(1).max(255),
+      unitName: z.string().trim().min(1).max(255),
+      mobileNo: z.string().max(40).transform(sanitizePhoneNumber).pipe(z.string().regex(/^[0-9]{10,15}$/)),
+    }).safeParse(await req.json().catch(() => null))
+    if (!input.success) {
+      return NextResponse.json({ success: false, message: "Enter a valid name, designation, unit and mobile number" }, { status: 400 })
     }
 
-    if (!/^[0-9]{10,15}$/.test(mobileNo)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid mobile number" },
-        { status: 400 }
-      )
-    }
-
-    const voterId = generateVoterId()
+    const voterId = `VOTER-${randomUUID().toUpperCase()}`
     await db.insert(schema.voters).values({
       voterId,
-      name,
-      designation,
-      unitName,
-      mobileNo,
+      ...input.data,
       status: "pending",
       createdAt: new Date(),
     })
 
-    logger.info("Voter registered", { voterId, unitName })
+    logger.info("Voter registered", { voterId })
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       { success: true, voterId },
       {
         status: 200,
@@ -72,13 +57,14 @@ export async function POST(req: NextRequest) {
         },
       }
     )
+    return await allowPasskeyEnrollment(response, "voter", voterId)
   } catch (error) {
     logger.error("Voter registration failed", undefined, error as Error)
     return NextResponse.json(
       {
         success: false,
         message: "Failed to register voter",
-        error: error instanceof Error ? error.message : "Unknown error",
+
       },
       { status: 500 }
     )

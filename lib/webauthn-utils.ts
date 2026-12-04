@@ -3,8 +3,8 @@ import { siteConfig } from "./config"
 /**
  * Normalizes a Voter ID by trimming and converting to uppercase.
  */
-export function normalizeVoterId(voterId: string): string {
-    return voterId?.trim().toUpperCase()
+export function normalizeVoterId(voterId: unknown): string {
+    return typeof voterId === "string" ? voterId.trim().toUpperCase() : ""
 }
 
 /**
@@ -18,7 +18,7 @@ export function getRpID(): string {
         // If the hostname is 127.0.0.1, we should probably return localhost for better compatibility
         if (hostname === '127.0.0.1') return 'localhost'
         return hostname
-    } catch (e) {
+    } catch {
         console.error('Invalid NEXT_PUBLIC_SITE_URL for getRpID:', siteUrl)
         return 'localhost'
     }

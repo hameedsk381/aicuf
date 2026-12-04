@@ -32,9 +32,9 @@ function getDrizzleInstance() {
 }
 
 export const db = new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
-  get(target, prop) {
+  get(_target, prop) {
     const instance = getDrizzleInstance()
-    return (instance as any)[prop]
+    return Reflect.get(instance, prop)
   }
 })
 

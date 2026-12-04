@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, Download, ExternalLink, Trash2, Check, X, FileDown } from "lucide-react"
 import Link from "next/link"
@@ -24,7 +23,6 @@ function nominationFileUrl(path: string) {
   return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`
 }
 export default function NominationsPage() {
-  const router = useRouter()
   const [nominations, setNominations] = useState<Nomination[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

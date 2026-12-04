@@ -24,8 +24,8 @@ export default function Lightbox({ images, initialIndex, isOpen, onClose }: Ligh
 
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
-      if (e.key === "ArrowLeft") goToPrevious()
-      if (e.key === "ArrowRight") goToNext()
+      if (e.key === "ArrowLeft") setCurrentIndex((prev) => (prev - 1 + images.length) % images.length)
+      if (e.key === "ArrowRight") setCurrentIndex((prev) => (prev + 1) % images.length)
     }
 
     document.addEventListener("keydown", handleEscape)
@@ -35,7 +35,7 @@ export default function Lightbox({ images, initialIndex, isOpen, onClose }: Ligh
       document.removeEventListener("keydown", handleEscape)
       document.body.style.overflow = "unset"
     }
-  }, [isOpen, currentIndex])
+  }, [isOpen, images.length, onClose])
 
   const goToPrevious = () => {
     setCurrentIndex((prev) => (prev - 1 + images.length) % images.length)

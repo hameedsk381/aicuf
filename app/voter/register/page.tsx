@@ -17,7 +17,7 @@ export default function VoterRegistrationPage() {
         description="Fill in your details and create a passkey to receive your voter ID."
         bgClass="bg-blue-50"
       />
-      <main className="container px-4 md:px-6 py-12 flex-1">
+      <main id="main-content" tabIndex={-1} className="container px-4 md:px-6 py-12 flex-1">
         <div className="max-w-xl mx-auto border border-primary/10 bg-white p-8 shadow-sm">
           <VoterRegistrationForm />
         </div>

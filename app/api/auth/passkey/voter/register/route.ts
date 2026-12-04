@@ -1,37 +1,28 @@
-import { NextResponse } from 'next/server'
+import { readSession } from "@/lib/session"
+import { redis } from "@/lib/redis"
+import { NextRequest, NextResponse } from 'next/server'
 import { db, schema } from '@/lib/db'
 import { eq } from 'drizzle-orm'
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server'
 import { normalizeVoterId, getRpID, getExpectedOrigin, validateOrigin } from '@/lib/webauthn-utils'
 
-// Using in-memory store for challenges (can be replaced with Redis in production)
-
-// Fallback in-memory storage when Redis is unavailable
-const memoryStore: Record<string, string> = {}
-
-async function setChallenge(key: string, value: string, ttlSeconds: number): Promise<void> {
-  memoryStore[key] = value
-  setTimeout(() => delete memoryStore[key], ttlSeconds * 1000)
-}
-
-async function getChallenge(key: string): Promise<string | null> {
-  return memoryStore[key] || null
-}
-
-async function deleteChallenge(key: string): Promise<void> {
-  delete memoryStore[key]
-}
-
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
     const origin = req.headers.get('origin')
     validateOrigin(origin)
 
-    let { voterId, step, attestationResponse } = await req.json()
-    voterId = normalizeVoterId(voterId)
+    const { voterId: input, step, attestationResponse } = await req.json()
+    const voterId = normalizeVoterId(input)
 
     if (!voterId) {
       return NextResponse.json({ error: 'Voter ID is required' }, { status: 400 })
+    }
+
+    const enrollment = await readSession(req.cookies.get("voterEnrollment")?.value)
+    const session = await readSession(req.cookies.get("voterToken")?.value)
+    if (session?.voterId !== voterId &&
+        !(enrollment?.purpose === "voter-enrollment" && enrollment.account === voterId)) {
+      return NextResponse.json({ error: "Voter enrollment session required" }, { status: 403 })
     }
 
     if (step === 'options') {
@@ -53,13 +44,15 @@ export async function POST(req: Request) {
         },
       })
 
-      await setChallenge(`voter_register_challenge:${voterId}`, options.challenge, 60)
+      if (!await redis.set(`voter_register_challenge:${voterId}`, options.challenge, 'EX', 60)) {
+        return NextResponse.json({ error: 'Passkey setup is temporarily unavailable' }, { status: 503 })
+      }
 
       return NextResponse.json(options)
     }
 
     if (step === 'verify' && attestationResponse) {
-      const expectedChallenge = await getChallenge(`voter_register_challenge:${voterId}`)
+      const expectedChallenge = await redis.take(`voter_register_challenge:${voterId}`)
       if (!expectedChallenge) {
         return NextResponse.json({ error: 'Challenge expired or not found' }, { status: 400 })
       }
@@ -89,20 +82,10 @@ export async function POST(req: Request) {
         transports: Array.isArray(credential.transports) ? credential.transports.join(',') : null,
       }
 
-      console.log('Storing voter passkey credential:', {
-        voterId: voterId,
-        voterDbId: voter.id,
-        credentialIdLength: credentialData.credentialId.length,
-        credentialIdPreview: credentialData.credentialId.substring(0, 20) + '...',
-        rpID: getRpID(),
-        origin: getExpectedOrigin()
-      })
-
       await db.insert(schema.voterPasskeyCredentials).values(credentialData)
 
-      await deleteChallenge(`voter_register_challenge:${voterId}`)
       const res = NextResponse.json({ success: true })
-      res.cookies.set('voter_register_challenge', '', { maxAge: 0, path: '/' })
+      res.cookies.set('voterEnrollment', '', { maxAge: 0, path: '/api/auth/passkey' })
       return res
     }
 

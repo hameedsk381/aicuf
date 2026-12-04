@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto"
+import { z } from "zod"
 import { NextRequest, NextResponse } from "next/server"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { RATE_LIMIT } from "@/lib/constants"
@@ -5,13 +7,26 @@ import { logger } from "@/lib/logger"
 import { db, schema } from "@/lib/db"
 import { getStorageClient, BUCKET_NAME } from "@/lib/storage"
 
+const nominationSchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  unitName: z.string().trim().min(1).max(255),
+  contestingFor: z.string().trim().min(1).max(100),
+  educationQualification: z.string().trim().min(1).max(4000),
+})
+
+const supportedFiles = [
+  { extension: "pdf", type: "application/pdf", signature: Buffer.from("%PDF-") },
+  { extension: "jpg", type: "image/jpeg", signature: Buffer.from([0xff, 0xd8, 0xff]) },
+  { extension: "png", type: "image/png", signature: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
+]
+
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 
 export async function POST(request: NextRequest) {
   try {
     const ip = request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown"
     
-    const rateLimitResult = checkRateLimit(`nomination:${ip}`, RATE_LIMIT.NOMINATION)
+    const rateLimitResult = await checkRateLimit(`nomination:${ip}`, RATE_LIMIT.NOMINATION)
 
     if (!rateLimitResult.success) {
       logger.warn("Nomination rate limit exceeded", { ip })
@@ -24,22 +39,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const formData = await request.formData()
-    
-    const name = formData.get("name") as string
-    const unitName = formData.get("unitName") as string
-    const contestingFor = formData.get("contestingFor") as string
-    const educationQualification = formData.get("educationQualification") as string
-    const nocFile = formData.get("nocFile") as File
-
-    if (!name || !unitName || !contestingFor || !educationQualification || !nocFile) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "All fields are required",
-        },
-        { status: 400 }
-      )
+    const formData = await request.formData().catch(() => null)
+    const parsed = nominationSchema.safeParse(formData && Object.fromEntries(formData))
+    const nocFile = formData?.get("nocFile")
+    if (!parsed.success || !(nocFile instanceof File) || nocFile.size === 0) {
+      return NextResponse.json({ success: false, message: "Complete all fields and attach an NOC document" }, { status: 400 })
     }
 
     if (nocFile.size > MAX_FILE_SIZE) {
@@ -52,46 +56,30 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const bytes = await nocFile.arrayBuffer()
-    const buffer = Buffer.from(bytes)
+    const buffer = Buffer.from(await nocFile.arrayBuffer())
+    const format = supportedFiles.find(({ signature }) => buffer.subarray(0, signature.length).equals(signature))
+    if (!format) {
+      return NextResponse.json({ success: false, message: "Upload a PDF, JPG or PNG document" }, { status: 415 })
+    }
 
-    const timestamp = Date.now()
-    const fileExtension = nocFile.name.split(".").pop()
-    const fileName = `noc/${timestamp}.${fileExtension}`
-
-    console.log("[File Upload] Uploading to object storage:", {
-      fileName,
-      bucket: BUCKET_NAME,
-      size: nocFile.size,
-      type: nocFile.type,
-    })
-
-    // Upload to object storage
-    await getStorageClient().putObject(BUCKET_NAME, fileName, buffer, buffer.length, {
-      "Content-Type": nocFile.type,
-    })
-
-    console.log("[File Upload] Successfully uploaded:", fileName)
-
-    logger.info("NOC file uploaded to object storage", {
-      fileName,
-      size: nocFile.size,
-    })
-
+    const fileName = `noc/${randomUUID()}.${format.extension}`
+    const storage = getStorageClient()
+    await storage.putObject(BUCKET_NAME, fileName, buffer, buffer.length, { "Content-Type": format.type })
     const [nomination] = await db.insert(schema.nominations).values({
-      name,
-      unitName,
-      contestingFor,
-      educationQualification,
-      nocFilePath: fileName, // Store just the file path, not the full URL
-      nocFileName: nocFile.name,
+      ...parsed.data,
+      nocFilePath: fileName,
+      nocFileName: nocFile.name.slice(0, 255),
       status: "pending",
-    }).returning()
+    }).returning().catch(async (error) => {
+      await storage.removeObject(BUCKET_NAME, fileName).catch((cleanupError) => {
+        logger.error("Could not clean up unsuccessful nomination upload", { fileName }, cleanupError)
+      })
+      throw error
+    })
 
     logger.info("Nomination saved to database", {
       id: nomination.id,
-      name,
-      contestingFor,
+      contestingFor: nomination.contestingFor,
     })
 
     return NextResponse.json({
@@ -99,8 +87,8 @@ export async function POST(request: NextRequest) {
       message: "Nomination submitted successfully",
       data: {
         nominationId: nomination.id,
-        name,
-        contestingFor,
+        name: nomination.name,
+        contestingFor: nomination.contestingFor,
       },
     })
   } catch (error) {
@@ -114,7 +102,7 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         message: "Failed to submit nomination",
-        error: error instanceof Error ? error.message : "Unknown error",
+
       },
       { status: 500 }
     )

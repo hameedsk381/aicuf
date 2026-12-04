@@ -1,5 +1,4 @@
-import { pgTable, serial, text, timestamp, varchar, integer } from "drizzle-orm/pg-core"
-import { sql } from "drizzle-orm"
+import { pgTable, serial, text, timestamp, varchar, integer, primaryKey, date } from "drizzle-orm/pg-core"
 
 export const registrations = pgTable("registrations", {
   id: serial("id").primaryKey(),
@@ -89,11 +88,43 @@ export const voterPasskeyCredentials = pgTable('voter_passkey_credentials', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
+export const elections = pgTable("elections", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+})
+
+export const ballots = pgTable("ballots", {
+  electionId: integer("election_id").notNull().references(() => elections.id),
+  voterId: integer("voter_id").notNull().references(() => voters.id),
+  submittedAt: timestamp("submitted_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.electionId, table.voterId] })])
+
 export const votes = pgTable('votes', {
   id: serial('id').primaryKey(),
   voterId: integer('voter_id').references(() => voters.id),
+  electionId: integer('election_id').notNull().references(() => elections.id),
   position: varchar('position', { length: 100 }).notNull(),
   nominationId: integer('nomination_id').references(() => nominations.id),
   choice: text('choice'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+
+export const siteContent = pgTable("site_content", {
+  id: serial("id").primaryKey(),
+  kind: varchar("kind", { length: 10, enum: ["event", "news"] }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  title: varchar("title", { length: 200 }).notNull(),
+  summary: text("summary").notNull(),
+  body: text("body").notNull().default(""),
+  date: date("date").notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  location: varchar("location", { length: 200 }),
+  fee: varchar("fee", { length: 100 }),
+  deadline: varchar("deadline", { length: 100 }),
+  author: varchar("author", { length: 150 }),
+  image: text("image"),
+  status: varchar("status", { length: 12, enum: ["draft", "published"] }).notNull().default("draft"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })

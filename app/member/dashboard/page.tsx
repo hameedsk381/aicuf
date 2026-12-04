@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -33,6 +34,7 @@ export default function DashboardPage() {
                         <p className="text-muted-foreground">
                             You have successfully logged in to the member portal.
                         </p>
+                        <Link href="/member/passkey/register" className="mt-3 inline-block underline">Set up a passkey</Link>
                     </CardContent>
                 </Card>
 

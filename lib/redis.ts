@@ -4,10 +4,11 @@ const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379'
 
 let redisClient: Redis | null = null
 
-function getRedisClient(): Redis {
+export function getRedisClient(): Redis {
     if (!redisClient) {
         redisClient = new Redis(redisUrl, {
-            maxRetriesPerRequest: null,
+            maxRetriesPerRequest: 1,
+            commandTimeout: 3000,
             retryStrategy(times) {
                 const delay = Math.min(times * 50, 2000);
                 return delay;
@@ -28,6 +29,10 @@ function getRedisClient(): Redis {
 }
 
 export const redis = {
+    async take(key: string): Promise<string | null> {
+        return await getRedisClient().getdel(key)
+    },
+
     async set(key: string, value: string, mode?: 'EX', duration?: number): Promise<'OK' | null> {
         try {
             const client = getRedisClient()

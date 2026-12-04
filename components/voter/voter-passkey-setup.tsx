@@ -24,7 +24,7 @@ export default function VoterPasskeySetup({ voterId, onSuccess }: { voterId: str
         throw new Error(options.error || 'Failed to get registration options')
       }
 
-      const attResp = await startRegistration(options)
+      const attResp = await startRegistration({ optionsJSON: options })
 
       const verifyRes = await fetch('/api/auth/passkey/voter/register', {
         method: 'POST',
@@ -60,12 +60,12 @@ export default function VoterPasskeySetup({ voterId, onSuccess }: { voterId: str
   return (
     <div className="space-y-3">
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 text-red-800 text-sm">
+        <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-800 text-sm">
           <strong>Error:</strong> {error}
         </div>
       )}
       {success ? (
-        <div className="p-3 bg-green-50 border border-green-200 text-green-800 text-sm">
+        <div role="status" className="p-3 bg-green-50 border border-green-200 text-green-800 text-sm">
           Passkey set up successfully. You can use your device authentication to vote.
         </div>
       ) : (

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Fingerprint, Loader2, CheckCircle, AlertCircle, X } from "lucide-react";
+import { Fingerprint, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -21,7 +21,6 @@ export default function PasskeyPrompt({ email, onComplete }: PasskeyPromptProps)
         setError(null);
 
         try {
-            console.log("Starting passkey registration for:", email);
 
             // Step 1: Get registration options
             const optsRes = await fetch("/api/auth/passkey/register", {
@@ -30,35 +29,27 @@ export default function PasskeyPrompt({ email, onComplete }: PasskeyPromptProps)
                 body: JSON.stringify({ email, step: "options" }),
             });
             const opts = await optsRes.json();
-            console.log("Registration options response:", opts);
 
             if (!optsRes.ok) {
-                console.error("Failed to get options:", opts);
                 throw new Error(opts.error || "Failed to get passkey options");
             }
 
-            console.log("Starting WebAuthn registration with browser...");
             // Step 2: Start registration with browser
             const { startRegistration } = await import("@simplewebauthn/browser");
-            const attResp = await startRegistration(opts);
-            console.log("Got attestation response:", attResp);
+            const attResp = await startRegistration({ optionsJSON: opts });
 
             // Step 3: Verify registration
-            console.log("Verifying registration...");
             const verifyRes = await fetch("/api/auth/passkey/register", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, step: "verify", attestationResponse: attResp }),
             });
             const verifyData = await verifyRes.json();
-            console.log("Verification response:", verifyData);
 
             if (!verifyRes.ok) {
-                console.error("Verification failed:", verifyData);
                 throw new Error(verifyData.error || "Failed to register passkey");
             }
 
-            console.log("Passkey registered successfully!");
             setSuccess(true);
             setTimeout(() => onComplete(true), 1500);
         } catch (e) {
@@ -68,12 +59,6 @@ export default function PasskeyPrompt({ email, onComplete }: PasskeyPromptProps)
             setIsRegistering(false);
         }
     }
-
-    useEffect(() => {
-        if (!success && !isRegistering) {
-            handleRegisterPasskey();
-        }
-    }, [success, isRegistering]);
 
     if (success) {
         return (
@@ -113,7 +98,7 @@ export default function PasskeyPrompt({ email, onComplete }: PasskeyPromptProps)
                     Set up biometric login for faster and more secure access. Use your fingerprint, face, or device PIN.
                 </p>
                 <p className="text-sm text-muted-foreground">
-                    This step is required to complete your registration.
+                    You can also set up a passkey later from your member account.
                 </p>
             </div>
 

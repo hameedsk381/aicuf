@@ -1,19 +1,14 @@
 import type React from "react"
 import "@/app/globals.css"
-import { Inter } from "next/font/google"
+import "@fontsource-variable/inter"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ErrorBoundary } from "@/components/error-boundary"
 import SkipLink from "@/components/skip-link"
 import GoogleAnalytics from "@/components/analytics"
 import { siteConfig } from "@/lib/config"
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-})
-
 export const metadata = {
+  metadataBase: new URL(siteConfig.url),
   title: {
     default: "APTSAICUF - Andhra-Telangana All India Catholic University Federation",
     template: "%s | APTSAICUF"
@@ -72,7 +67,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans`}>
+      <body className="font-sans">
         <GoogleAnalytics />
         <SkipLink />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>

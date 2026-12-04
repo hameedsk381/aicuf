@@ -4,7 +4,7 @@ interface LogEntry {
   level: LogLevel
   message: string
   timestamp: string
-  context?: Record<string, any>
+  context?: Record<string, unknown>
   stack?: string
 }
 
@@ -15,7 +15,7 @@ class Logger {
     return `[${entry.timestamp}] [${entry.level.toUpperCase()}] ${entry.message}`
   }
 
-  private log(level: LogLevel, message: string, context?: Record<string, any>, error?: Error) {
+  private log(level: LogLevel, message: string, context?: Record<string, unknown>, error?: Error) {
     const entry: LogEntry = {
       level,
       message,
@@ -24,7 +24,7 @@ class Logger {
       stack: error?.stack,
     }
 
-    if (this.isDevelopment) {
+    if (this.isDevelopment || level === 'warn' || level === 'error') {
       const formattedMessage = this.formatLog(entry)
       
       switch (level) {
@@ -42,33 +42,21 @@ class Logger {
       }
     }
 
-    if (level === 'error' && typeof window !== 'undefined') {
-      this.sendToErrorTracking(entry)
-    }
   }
 
-  private sendToErrorTracking(entry: LogEntry) {
-    // TODO: Integrate with Sentry or similar service
-    // Example:
-    // Sentry.captureException(new Error(entry.message), {
-    //   level: entry.level,
-    //   extra: entry.context,
-    // })
-  }
-
-  info(message: string, context?: Record<string, any>) {
+  info(message: string, context?: Record<string, unknown>) {
     this.log('info', message, context)
   }
 
-  warn(message: string, context?: Record<string, any>) {
+  warn(message: string, context?: Record<string, unknown>) {
     this.log('warn', message, context)
   }
 
-  error(message: string, context?: Record<string, any>, error?: Error) {
+  error(message: string, context?: Record<string, unknown>, error?: Error) {
     this.log('error', message, context, error)
   }
 
-  debug(message: string, context?: Record<string, any>) {
+  debug(message: string, context?: Record<string, unknown>) {
     this.log('debug', message, context)
   }
 }

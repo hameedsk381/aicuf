@@ -27,7 +27,7 @@ const skills = [
 ]
 
 export default function StepTwo() {
-  const { control, register, watch, setValue } = useFormContext()
+  const { control, watch, setValue } = useFormContext()
   const selectedSkills = watch("skills") || []
 
   const toggleSkill = (skill: string) => {
@@ -48,7 +48,7 @@ export default function StepTwo() {
         <h3 className="text-lg font-light text-primary mb-4">Help us know you better</h3>
 
         <div className="mb-6">
-          <p className="text-sm font-medium mb-3">I'm good at</p>
+          <p className="text-sm font-medium mb-3">I&apos;m good at</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {skills.map((skill) => (
               <div key={skill.id} className="flex items-center space-x-2">
