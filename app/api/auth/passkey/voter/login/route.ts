@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server"
+import { randomBytes } from "node:crypto"
+import { checkRateLimit } from "@/lib/rate-limit"
+import { NextRequest, NextResponse } from "next/server"
 import { and, eq, inArray } from "drizzle-orm"
 import { SignJWT } from "jose/jwt/sign"
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server"
@@ -7,19 +9,29 @@ import { redis } from "@/lib/redis"
 import { jwtSecret } from "@/lib/session"
 import { getExpectedOrigin, getRpID, normalizeVoterId } from "@/lib/webauthn-utils"
 
-export async function POST(request: Request) {
+const loginPath = "/api/auth/passkey/voter/login"
+const attemptCookie = (attempt: string) => `voterAttempt_${attempt}`
+const loginKey = (id: number, attempt: string, proof: string, version: number) =>
+  `voter_login_challenge:${id}:${version}:${attempt}:${proof}`
+
+export async function POST(request: NextRequest) {
   try {
-    const { voterId: input, step, assertionResponse } = await request.json()
+    const { voterId: input, step, assertionResponse, attemptId } = await request.json().catch(() => ({}))
+    if (step !== "options" && step !== "verify") {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 })
+    }
+    const ip = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || request.headers.get("x-real-ip") || "unknown"
+    const rate = await checkRateLimit(`voter-login:${ip}:${step}`, { interval: 60000, maxRequests: 120 })
+    if (!rate.success) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429 })
     const voterId = normalizeVoterId(input)
     if (!voterId || voterId.length > 255) {
       return NextResponse.json({ error: "Valid voter ID required" }, { status: 400 })
     }
     const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, voterId) })
-    if (!voter || voter.status !== "approved") {
+    if (!voter || voter.status !== "approved" || !voter.rollId) {
       return NextResponse.json({ error: "Voter is not approved to vote" }, { status: 403 })
     }
 
-    const challengeKey = `voter_login_challenge:${voter.id}`
     if (step === "options") {
       const credentials = await db.select().from(schema.voterPasskeyCredentials)
         .where(eq(schema.voterPasskeyCredentials.voterId, voter.id))
@@ -34,16 +46,30 @@ export async function POST(request: Request) {
           id: Buffer.from(credentialId, "base64").toString("base64url"),
         })),
       })
-      if (!await redis.set(challengeKey, options.challenge, "EX", 60)) {
+      const attempt = randomBytes(18).toString("hex")
+      const proof = randomBytes(24).toString("hex")
+      const key = loginKey(voter.id, attempt, proof, voter.sessionVersion)
+      if (!await redis.set(key, options.challenge, "EX", 60)) {
         return NextResponse.json({ error: "Passkey login is temporarily unavailable" }, { status: 503 })
       }
-      return NextResponse.json(options)
+      const response = NextResponse.json({ ...options, attemptId: attempt })
+      response.cookies.set(attemptCookie(attempt), proof, {
+        httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict",
+        maxAge: 60, path: loginPath,
+      })
+      return response
     }
 
-    if (step !== "verify" || typeof assertionResponse?.id !== "string") {
+    if (typeof attemptId !== "string" || !/^[a-f0-9]{36}$/.test(attemptId) ||
+        typeof assertionResponse?.id !== "string") {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 })
     }
-    const expectedChallenge = await redis.take(challengeKey)
+    const proof = request.cookies.get(attemptCookie(attemptId))?.value
+    if (!proof || !/^[a-f0-9]{48}$/.test(proof)) {
+      return NextResponse.json({ error: "Passkey login attempt expired" }, { status: 400 })
+    }
+    const challengeKey = loginKey(voter.id, attemptId, proof, voter.sessionVersion)
+    const expectedChallenge = await redis.get(challengeKey)
     if (!expectedChallenge) return NextResponse.json({ error: "Challenge expired" }, { status: 400 })
 
     const credentialId = assertionResponse.id
@@ -67,10 +93,20 @@ export async function POST(request: Request) {
     })
     if (!verification.verified) return NextResponse.json({ error: "Authentication failed" }, { status: 403 })
 
-    await db.update(schema.voterPasskeyCredentials).set({ counter: verification.authenticationInfo.newCounter })
-      .where(eq(schema.voterPasskeyCredentials.id, stored.id))
+    if (await redis.take(challengeKey) !== expectedChallenge) {
+      return NextResponse.json({ error: "Challenge expired" }, { status: 400 })
+    }
+    const updated = await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(schema.voters).where(eq(schema.voters.id, voter.id)).for("update")
+      if (!current || current.status !== "approved" || !current.rollId || current.sessionVersion !== voter.sessionVersion) return false
+      const [credential] = await tx.update(schema.voterPasskeyCredentials).set({ counter: verification.authenticationInfo.newCounter })
+        .where(and(eq(schema.voterPasskeyCredentials.id, stored.id), eq(schema.voterPasskeyCredentials.counter, stored.counter)))
+        .returning({ id: schema.voterPasskeyCredentials.id })
+      return Boolean(credential)
+    })
+    if (!updated) return NextResponse.json({ error: "Passkey changed. Sign in again." }, { status: 401 })
 
-    const token = await new SignJWT({ id: voter.id, voterId })
+    const token = await new SignJWT({ id: voter.id, voterId, version: voter.sessionVersion })
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("24h")
       .sign(jwtSecret())
@@ -82,6 +118,7 @@ export async function POST(request: Request) {
       maxAge: 86400,
       path: "/",
     })
+    response.cookies.set(attemptCookie(attemptId), "", { maxAge: 0, path: loginPath })
     return response
   } catch (error) {
     console.error("Voter passkey login failed", error)

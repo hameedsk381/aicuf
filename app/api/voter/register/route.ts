@@ -37,12 +37,12 @@ export async function POST(req: NextRequest) {
     }
 
     const voterId = `VOTER-${randomUUID().toUpperCase()}`
-    await db.insert(schema.voters).values({
+    const [voter] = await db.insert(schema.voters).values({
       voterId,
       ...input.data,
       status: "pending",
       createdAt: new Date(),
-    })
+    }).returning({ id: schema.voters.id, version: schema.voters.sessionVersion })
 
     logger.info("Voter registered", { voterId })
 
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
         },
       }
     )
-    return await allowPasskeyEnrollment(response, "voter", voterId)
+    return await allowPasskeyEnrollment(response, "voter", String(voter.id), voter.version)
   } catch (error) {
     logger.error("Voter registration failed", undefined, error as Error)
     return NextResponse.json(

@@ -50,6 +50,12 @@ CI exercises the restore path on disposable records. For an election deployment,
 
 ### Election administration
 
-The migration seeds the existing election and preserves historical selections. New submissions record one ballot per approved voter and require a candidate for every contested position. The current election retains the existing voter-to-ballot linkage. Decide whether future elections need a secret-ballot protocol before collecting votes under a promise of anonymity.
+Before upgrading an election with existing votes, take a backup and allow voting to finish. The migration archives an election with existing votes as closed. An election without votes starts as a draft. Older free-text choices are retained and reported separately because the original ballot did not identify a position or candidate.
+
+Use **Elections and results** in the admin dashboard to open and close voting or create the next draft. Opening freezes the approved candidate slate. A closed election remains available in the results selector. An unopposed position appears in the results and is skipped on the ballot.
+
+On the voters page, enter the verified person identifier from the official electoral roll before approving a voter. Use the same stable identifier for that person across elections. Review the existing approvals and fill in roll IDs before opening voting. New ballots require a verified roll ID and a choice for every contested position. The database retains the documented voter-to-ballot linkage.
+
+If a voter loses access to a device, use **Reset passkeys** to revoke the registered credentials, voting sessions, and previous setup links. Share the new one-time link directly with the verified voter.
 
 An administrator can create a one-time passkey setup link from the voters page for a voter who missed the registration enrollment window. Share it directly with that voter.

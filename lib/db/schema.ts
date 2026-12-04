@@ -40,6 +40,7 @@ export const passkeyCredentials = pgTable('passkey_credentials', {
 
 export const nominations = pgTable("nominations", {
   id: serial("id").primaryKey(),
+  electionId: integer("election_id").notNull().references(() => elections.id),
   name: varchar("name", { length: 255 }).notNull(),
   unitName: varchar("unit_name", { length: 255 }).notNull(),
   contestingFor: varchar("contesting_for", { length: 100 }).notNull(),
@@ -69,6 +70,8 @@ export const newsletters = pgTable("newsletters", {
 export const voters = pgTable("voters", {
   id: serial("id").primaryKey(),
   voterId: varchar("voter_id", { length: 255 }).notNull().unique(),
+  rollId: varchar("roll_id", { length: 100 }).unique(),
+  sessionVersion: integer("session_version").notNull().default(0),
   name: varchar("name", { length: 255 }).notNull(),
   designation: varchar("designation", { length: 255 }).notNull(),
   unitName: varchar("unit_name", { length: 255 }).notNull(),
@@ -91,6 +94,9 @@ export const voterPasskeyCredentials = pgTable('voter_passkey_credentials', {
 export const elections = pgTable("elections", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 200 }).notNull(),
+  status: varchar("status", { length: 12, enum: ["draft", "open", "closed"] }).notNull().default("draft"),
+  openedAt: timestamp("opened_at"),
+  closedAt: timestamp("closed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 

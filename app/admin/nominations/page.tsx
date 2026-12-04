@@ -23,6 +23,7 @@ function nominationFileUrl(path: string) {
   return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`
 }
 export default function NominationsPage() {
+  const [election, setElection] = useState<{ name: string; status: string }>()
   const [nominations, setNominations] = useState<Nomination[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -44,6 +45,7 @@ export default function NominationsPage() {
       }
 
       setNominations(result.data)
+      setElection(result.election)
     } catch (error) {
       setError(error instanceof Error ? error.message : "Failed to load data")
     } finally {
@@ -62,7 +64,7 @@ export default function NominationsPage() {
       })
 
       if (!response.ok) {
-        throw new Error("Failed to update status")
+        throw new Error((await response.json()).message || "Failed to update status")
       }
 
       // Refresh the list
@@ -81,7 +83,7 @@ export default function NominationsPage() {
       })
 
       if (!response.ok) {
-        throw new Error("Failed to delete nomination")
+        throw new Error((await response.json()).message || "Failed to delete nomination")
       }
 
       // Refresh the list
@@ -142,6 +144,7 @@ export default function NominationsPage() {
               </Button>
             </Link>
             <h1 className="text-xl font-light text-maroon">Leadership Nominations</h1>
+            {election && <p className="text-sm">{election.name}{election.status !== "draft" && " · Slate frozen"}</p>}
           </div>
           <Button
             onClick={exportToCSV}
@@ -249,7 +252,7 @@ export default function NominationsPage() {
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <div className="flex items-center gap-2">
-                          {nom.status === "pending" && (
+                          {election?.status === "draft" && nom.status !== "approved" && (
                             <>
                               <Button
                                 size="sm"
@@ -261,6 +264,7 @@ export default function NominationsPage() {
                               </Button>
                               <Button
                                 size="sm"
+                                disabled={nom.status === "rejected"}
                                 onClick={() => handleStatusChange(nom.id, "rejected")}
                                 className="h-7 px-2 bg-red-600 hover:bg-red-700 text-white rounded-none"
                                 title="Reject"
@@ -269,8 +273,12 @@ export default function NominationsPage() {
                               </Button>
                             </>
                           )}
+                          {election?.status === "draft" && nom.status === "approved" && (
+                            <Button size="sm" variant="outline" onClick={() => handleStatusChange(nom.id, "pending")}>Return to review</Button>
+                          )}
                           <Button
                             size="sm"
+                            disabled={election?.status !== "draft"}
                             variant="destructive"
                             onClick={() => handleDelete(nom.id)}
                             className="h-7 px-2 rounded-none"

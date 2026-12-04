@@ -1,12 +1,19 @@
+import { getCurrentElection } from "@/lib/election"
 import { NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 
 export const dynamic = "force-dynamic"
 
 export async function GET() {
   try {
-    const approved = await db.select().from(schema.nominations).where(eq(schema.nominations.status, 'approved'))
+    const election = await getCurrentElection()
+    if (election?.status !== "open") {
+      return NextResponse.json({ success: false, message: "Voting is closed" }, { status: 409 })
+    }
+    const approved = await db.select().from(schema.nominations).where(and(
+      eq(schema.nominations.status, "approved"), eq(schema.nominations.electionId, election.id),
+    ))
     const grouped = new Map<string, { id: number; name: string; unitName: string }[]>()
     for (const nom of approved) {
       const key = nom.contestingFor
@@ -18,7 +25,7 @@ export async function GET() {
       .filter(([, list]) => list.length > 1)
       .map(([position, candidates]) => ({ position, candidates }))
 
-    return NextResponse.json({ success: true, positions })
+    return NextResponse.json({ success: true, electionId: election.id, positions })
   } catch (error) {
     console.error("Election options failed", error)
     return NextResponse.json({ success: false, message: 'Failed to load election options' }, { status: 500 })

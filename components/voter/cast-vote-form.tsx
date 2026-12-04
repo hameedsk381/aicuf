@@ -10,6 +10,7 @@ export default function CastVoteForm() {
   const [step, setStep] = useState<"id" | "vote" | "done">("id")
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [electionId, setElectionId] = useState<number>()
   const [positions, setPositions] = useState<{ position: string; candidates: { id: number; name: string; unitName: string }[] }[]>([])
   const [selections, setSelections] = useState<Record<string, number | null>>({})
 
@@ -17,6 +18,11 @@ export default function CastVoteForm() {
     setIsLoading(true)
     setError(null)
     try {
+      const optionsRes = await fetch('/api/election/options')
+      const optionsData = await optionsRes.json()
+      if (!optionsRes.ok || !optionsData.success) throw new Error(optionsData.message || 'Failed to load election options')
+      const positionsLoaded = optionsData.positions as Array<{ position: string; candidates: { id: number; name: string; unitName: string }[] }>
+      if (!positionsLoaded.length) throw new Error("There are no contested positions open for voting.")
 
       const optsRes = await fetch("/api/auth/passkey/voter/login", {
         method: "POST",
@@ -32,7 +38,7 @@ export default function CastVoteForm() {
       }
 
       const opts = raw?.challenge ? raw : (raw?.optionsJSON ?? raw?.options ?? raw?.publicKey ?? raw?.requestOptions)
-      if (!opts?.challenge) {
+      if (!opts?.challenge || !raw.attemptId) {
 
         throw new Error("Invalid authentication options")
       }
@@ -44,18 +50,13 @@ export default function CastVoteForm() {
       const verifyRes = await fetch("/api/auth/passkey/voter/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voterId, step: "verify", assertionResponse: authResp }),
+        body: JSON.stringify({ voterId, step: "verify", attemptId: raw.attemptId, assertionResponse: authResp }),
         credentials: "include",
       })
       const verifyData = await verifyRes.json()
       if (!verifyRes.ok) throw new Error(verifyData.error || "Passkey authentication failed")
 
-      // Load election options
-      const optionsRes = await fetch('/api/election/options')
-      const optionsData = await optionsRes.json()
-      if (!optionsRes.ok || !optionsData.success) throw new Error(optionsData.message || 'Failed to load election options')
-      const positionsLoaded = optionsData.positions as Array<{ position: string; candidates: { id: number; name: string; unitName: string }[] }>
-      if (!positionsLoaded.length) throw new Error("There are no contested positions open for voting.")
+      setElectionId(optionsData.electionId)
       setPositions(positionsLoaded)
       const init: Record<string, number | null> = {}
       for (const p of positionsLoaded) {
@@ -78,11 +79,14 @@ export default function CastVoteForm() {
       const res = await fetch("/api/vote/cast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voterId: voterId.trim().toUpperCase(), selections: Object.entries(selections).filter(([, nominationId]) => nominationId !== null).map(([position, nominationId]) => ({ position, nominationId })) }),
+        body: JSON.stringify({ electionId, voterId: voterId.trim().toUpperCase(), selections: Object.entries(selections).filter(([, nominationId]) => nominationId !== null).map(([position, nominationId]) => ({ position, nominationId })) }),
         credentials: "include",
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.message || "Failed to cast vote")
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 409) setStep("id")
+        throw new Error(data.message || "Failed to cast vote")
+      }
       setStep("done")
     } catch (e) {
       setError(e instanceof Error ? e.message : "Vote submission failed")

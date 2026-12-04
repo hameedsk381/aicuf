@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { z } from "zod"
 import { eq } from "drizzle-orm"
 import { db, schema } from "@/lib/db"
 import { allowPasskeyEnrollment } from "@/lib/enrollment"
@@ -11,12 +12,17 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const voterId = await redis.take(`voter_enrollment:${token}`)
-    const voter = voterId && await db.query.voters.findFirst({ where: eq(schema.voters.voterId, voterId) })
-    if (!voter || voter.status === "rejected") {
+    const grant = await redis.take(`voter_enrollment:${token}`)
+    const parsed = z.object({ id: z.number().int().positive(), version: z.number().int().nonnegative() })
+      .safeParse(grant?.startsWith("{") ? JSON.parse(grant) : null)
+    const voter = parsed.success && await db.query.voters.findFirst({
+      where: eq(schema.voters.id, parsed.data.id),
+    })
+    if (!parsed.success || !voter || voter.status === "rejected" || voter.sessionVersion !== parsed.data.version) {
       return NextResponse.json({ message: "This setup link has expired or was already used" }, { status: 403 })
     }
-    return await allowPasskeyEnrollment(NextResponse.json({ voterId }), "voter", voter.voterId)
+    const response = NextResponse.json({ voterId: voter.voterId })
+    return await allowPasskeyEnrollment(response, "voter", String(voter.id), voter.sessionVersion)
   } catch (error) {
     console.error("Voter enrollment exchange failed", error)
     return NextResponse.json({ message: "Voter enrollment is temporarily unavailable" }, { status: 503 })

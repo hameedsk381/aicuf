@@ -44,12 +44,13 @@ export default function AdminVotersPage() {
     }
   }
 
-  const createInvite = async (id: number) => {
+  const createInvite = async (id: number, recover = false) => {
+    if (recover && !window.confirm("Revoke all existing passkeys and voting sessions for this voter?")) return
     setError(null)
     setInvite("")
     try {
       const response = await fetch("/api/admin/voters/enrollment", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, recover }),
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.message)
@@ -93,6 +94,7 @@ export default function AdminVotersPage() {
                 <th className="px-4 py-2 text-left">Designation</th>
                 <th className="px-4 py-2 text-left">Unit</th>
                 <th className="px-4 py-2 text-left">Mobile</th>
+                <th className="px-4 py-2 text-left">Verified roll ID</th>
                 <th className="px-4 py-2 text-left">Status</th>
                 <th className="px-4 py-2 text-left">Actions</th>
               </tr>
@@ -100,7 +102,7 @@ export default function AdminVotersPage() {
             <tbody>
               {voters.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-3" colSpan={6}>No voters found</td>
+                  <td className="px-4 py-3" colSpan={8}>No voters found</td>
                 </tr>
               ) : (
                 voters.map((v) => (
@@ -119,14 +121,23 @@ export default function AdminVotersPage() {
                       <input className="border px-2 py-1" defaultValue={v.mobileNo} onBlur={(e) => updateVoter(v.id, { mobileNo: e.target.value })} />
                     </td>
                     <td className="px-4 py-3">
+                      <input aria-label={`Verified roll ID for ${v.name}`} className="border px-2 py-1"
+                        defaultValue={v.rollId ?? ""} placeholder="Verified roll ID"
+                        onBlur={(event) => {
+                          const rollId = event.target.value.trim().toUpperCase()
+                          if (rollId && rollId !== v.rollId) updateVoter(v.id, { rollId })
+                        }} />
+                    </td>
+                    <td className="px-4 py-3">
                       <span className={`px-2 py-1 text-xs rounded ${v.status === 'approved' ? 'bg-green-100 text-green-700' : v.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{v.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <button onClick={() => updateVoter(v.id, { status: 'approved' })} className="px-3 py-1 bg-green-600 text-white">Approve</button>
+                        <button disabled={!v.rollId} onClick={() => updateVoter(v.id, { status: 'approved' })} className="px-3 py-1 bg-green-600 text-white">Approve</button>
                         <button onClick={() => updateVoter(v.id, { status: 'pending' })} className="px-3 py-1 bg-gray-600 text-white">Pending</button>
                         <button onClick={() => updateVoter(v.id, { status: 'rejected' })} className="px-3 py-1 bg-orange-600 text-white">Reject</button>
                         {v.status !== "rejected" && <button onClick={() => createInvite(v.id)} className="px-3 py-1 bg-blue-700 text-white">Setup link</button>}
+                        {v.status !== "rejected" && <button onClick={() => createInvite(v.id, true)} className="px-3 py-1 bg-orange-700 text-white">Reset passkeys</button>}
                         <button onClick={() => deleteVoter(v.id)} className="px-3 py-1 bg-red-600 text-white">Delete</button>
                       </div>
                     </td>

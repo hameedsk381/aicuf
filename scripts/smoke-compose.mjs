@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { SignJWT } from "jose/jwt/sign"
 
@@ -6,9 +7,9 @@ const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
 const secret = new TextEncoder().encode(process.env.JWT_SECRET)
 const fixtures = ["--env-file", process.env.SMOKE_ENV_FILE || ".env.ci.local", "exec", "-T", "postgres"]
 
-function query(sql) {
+function query(sql, database = "aicuf") {
   return execFileSync("docker", ["compose", ...fixtures, "psql", "-v", "ON_ERROR_STOP=1",
-    "-U", "aicuf", "-d", "aicuf", "-qtA", "-c", sql], { encoding: "utf8" }).trim()
+    "-U", "aicuf", "-d", database, "-qtA", "-c", sql], { encoding: "utf8" }).trim()
 }
 
 async function request(path, { cookie, body, method, status = 200 } = {}) {
@@ -50,9 +51,11 @@ assert.ok(registrations.data.every((record) => !Object.hasOwn(record, "password"
 const form = new FormData()
 form.set("name", "Smoke Candidate")
 form.set("unitName", "Smoke Unit")
-form.set("contestingFor", "Smoke Position")
+form.set("contestingFor", "Unknown position")
 form.set("educationQualification", "Test")
 form.set("nocFile", new Blob(["%PDF-1.7\nsmoke-test"], { type: "text/plain" }), "noc.pdf")
+await request("/api/nomination", { body: form, status: 400 })
+form.set("contestingFor", "President")
 const nomination = await (await request("/api/nomination", { body: form })).json()
 const nominees = await (await request("/api/admin/nominations", { cookie: admin })).json()
 const candidate = nominees.data.find(({ id }) => id === nomination.data.nominationId)
@@ -77,16 +80,42 @@ await request(`/api/admin/content?id=${content.item.id}`, {
 await request("/news/smoke-draft")
 
 assert.ok(Number.isSafeInteger(candidate.id))
-query(`UPDATE nominations SET status = 'approved' WHERE id = ${candidate.id}`)
-query(`INSERT INTO nominations (name, unit_name, contesting_for, education_qualification, noc_file_path, noc_file_name, status)
-       VALUES ('Second Candidate', 'Smoke Unit', 'Smoke Position', 'Test', 'fixture', 'fixture.pdf', 'approved')`)
+const electionId = nominees.election.id
+assert.ok(Number.isSafeInteger(electionId))
+const electionAction = (action, extra = {}, status = 200) =>
+  request("/api/admin/election", { cookie: admin, body: { action, electionId, ...extra }, status })
+
+await request("/api/election/options", { status: 409 })
+await request("/api/admin/nominations", { cookie: admin, method: "PATCH", body: { id: candidate.id, status: "approved" } })
+query(`INSERT INTO nominations (election_id, name, unit_name, contesting_for, education_qualification, noc_file_path, noc_file_name, status)
+       VALUES (${electionId}, 'Second Candidate', 'Smoke Unit', 'President', 'Test', 'fixture', 'fixture.pdf', 'approved'),
+              (${electionId}, 'Unopposed Candidate', 'Smoke Unit', 'Treasurer', 'Test', 'fixture', 'fixture.pdf', 'approved')`)
+
+function addVoter(voterId, mobileNo) {
+  return Number(query(`INSERT INTO voters (voter_id, name, designation, unit_name, mobile_no, status)
+                       VALUES ('${voterId}', 'Test Voter', 'Member', 'Smoke Unit', '${mobileNo}', 'pending')
+                       RETURNING id`))
+}
 const voterId = "VOTER-SMOKE-TEST"
-const id = Number(query(`INSERT INTO voters (voter_id, name, designation, unit_name, mobile_no, status)
-                         VALUES ('VOTER-SMOKE-TEST', 'Test Voter', 'Member', 'Smoke Unit', '9999999999', 'approved')
-                         RETURNING id`))
+const id = addVoter(voterId, "9999999999")
+const secondId = addVoter("VOTER-SECOND-TEST", "9999999998")
 assert.ok(Number.isSafeInteger(id) && id > 0)
-const voter = await fixtureToken({ id, voterId }, "voterToken")
-const ballot = { voterId, selections: [{ position: "Smoke Position", nominationId: candidate.id }] }
+assert.ok(Number.isSafeInteger(secondId) && secondId > 0)
+const updateVoter = (body, status = 200) => request("/api/admin/voters", { cookie: admin, method: "PATCH", body, status })
+await updateVoter({ id, status: "approved" }, 409)
+await updateVoter({ id, status: "approved", rollId: "ROLL-TEST" })
+await updateVoter({ id: secondId, status: "approved", rollId: "roll-test" }, 409)
+
+const voter = await fixtureToken({ id, voterId, version: 0 }, "voterToken")
+const ballot = { electionId, voterId, selections: [{ position: "President", nominationId: candidate.id }] }
+await request("/api/vote/cast", { cookie: voter, body: ballot, status: 409 })
+await electionAction("open")
+const options = await (await request("/api/election/options")).json()
+assert.equal(options.electionId, electionId)
+assert.deepEqual(options.positions.map(({ position }) => position), ["President"])
+await request("/api/admin/nominations", { cookie: admin, method: "PATCH", body: { id: candidate.id, status: "rejected" }, status: 409 })
+await request("/api/nomination", { body: form, status: 409 })
+
 const votes = await Promise.all([1, 2].map(() => fetch(`${base}/api/vote/cast`, {
   method: "POST",
   headers: { Cookie: voter, "Content-Type": "application/json" },
@@ -95,5 +124,47 @@ const votes = await Promise.all([1, 2].map(() => fetch(`${base}/api/vote/cast`, 
 assert.deepEqual(votes.map(({ status }) => status).sort(), [200, 409])
 assert.equal(query(`SELECT count(*) FROM ballots WHERE voter_id = ${id}`), "1")
 assert.equal(query(`SELECT count(*) FROM votes WHERE voter_id = ${id}`), "1")
+
+const result = await (await request("/api/admin/election/results", { cookie: admin })).json()
+assert.deepEqual(result.results.President.map(({ count }) => count).sort(), [0, 1])
+assert.deepEqual(result.unopposedPositions, ["Treasurer"])
+query(`INSERT INTO voter_passkey_credentials (voter_id, credential_id, public_key)
+       VALUES (${id}, 'Y3JlZGVudGlhbA', 'dGVzdA==')`)
+const passkeyPath = "/api/auth/passkey/voter/login"
+const firstAttempt = await request(passkeyPath, { body: { voterId, step: "options" } })
+const secondAttempt = await request(passkeyPath, { body: { voterId, step: "options" } })
+const { attemptId } = await firstAttempt.json()
+const firstBrowser = firstAttempt.headers.getSetCookie()[0].split(";")[0]
+const otherBrowser = secondAttempt.headers.getSetCookie()[0].split(";")[0]
+assert.notEqual(firstBrowser, otherBrowser)
+const invalidAssertion = { voterId, step: "verify", attemptId, assertionResponse: { id: "unknown" } }
+await request(passkeyPath, { cookie: otherBrowser, body: invalidAssertion, status: 400 })
+await request(passkeyPath, { cookie: firstBrowser, body: invalidAssertion, status: 403 })
+await request(passkeyPath, { cookie: firstBrowser, body: invalidAssertion, status: 403 })
+
+const oldLink = await (await request("/api/admin/voters/enrollment", { cookie: admin, body: { id } })).json()
+const recovery = await (await request("/api/admin/voters/enrollment", { cookie: admin, body: { id, recover: true } })).json()
+await request("/api/vote/cast", { cookie: voter, body: ballot, status: 401 })
+assert.equal(query(`SELECT count(*) FROM voter_passkey_credentials WHERE voter_id = ${id}`), "0")
+await request("/api/auth/passkey/voter/enrollment", { body: { token: oldLink.token }, status: 403 })
+await request("/api/auth/passkey/voter/enrollment", { body: { token: recovery.token } })
+await request("/api/auth/passkey/voter/enrollment", { body: { token: recovery.token }, status: 403 })
+
+await electionAction("close")
+await request("/api/election/options", { status: 409 })
+await electionAction("create", { name: "Next smoke election" }, 201)
+const archived = await (await request(`/api/admin/election/results?electionId=${electionId}`, { cookie: admin })).json()
+assert.equal(archived.election.status, "closed")
+assert.equal(archived.results.President.find(({ candidateId }) => candidateId === candidate.id).count, 1)
+
+const legacyDatabase = "aicuf_legacy_upgrade_test"
+query(`CREATE DATABASE ${legacyDatabase}`)
+const journal = JSON.parse(readFileSync(new URL("../drizzle/meta/_journal.json", import.meta.url), "utf8"))
+for (const { idx, tag } of journal.entries) {
+  if (idx === 5) query("INSERT INTO votes (choice) VALUES ('Legacy free-text ballot')", legacyDatabase)
+  query(readFileSync(new URL(`../drizzle/${tag}.sql`, import.meta.url), "utf8"), legacyDatabase)
+}
+assert.equal(query("SELECT choice FROM votes", legacyDatabase), "Legacy free-text ballot")
+assert.equal(query("SELECT status FROM elections WHERE id = 1", legacyDatabase), "closed")
 
 console.log("Compose smoke checks passed.")

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import { db, schema } from "@/lib/db"
-import { CURRENT_ELECTION_ID } from "@/lib/election"
+import { getCurrentElection } from "@/lib/election"
 import { readSession } from "@/lib/session"
 
 const ballotSchema = z.object({
+  electionId: z.number().int().positive(),
   voterId: z.string().min(1).max(255),
   selections: z.array(z.object({
     position: z.string().min(1).max(100),
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = ballotSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return failure("Invalid ballot", 400)
-  const { voterId, selections } = parsed.data
+  const { electionId, voterId, selections } = parsed.data
   if (voterId !== session.voterId) return failure("Voter ID mismatch", 403)
   if (new Set(selections.map(({ position }) => position)).size !== selections.length) {
     return failure("Choose at most one candidate per position", 400)
@@ -34,12 +35,19 @@ export async function POST(request: NextRequest) {
   const voterDbId = session.id
   try {
     return await db.transaction(async (tx) => {
+      const election = await getCurrentElection(tx, "share")
+      if (election?.status !== "open" || election.id !== electionId) {
+        return failure("This election is no longer open. Reload the ballot.", 409)
+      }
       const [voter] = await tx.select().from(schema.voters)
         .where(eq(schema.voters.id, voterDbId)).for("share")
-      if (!voter || voter.status !== "approved") return failure("Voter not approved", 403)
+      if (!voter || voter.status !== "approved" || !voter.rollId) return failure("Voter is not on the verified roll", 403)
+      if (voter.voterId !== voterId || voter.sessionVersion !== (session.version ?? 0)) {
+        return failure("Your voting session has expired. Sign in again.", 401)
+      }
 
       const approved = await tx.select().from(schema.nominations)
-        .where(eq(schema.nominations.status, "approved")).for("share")
+        .where(and(eq(schema.nominations.status, "approved"), eq(schema.nominations.electionId, electionId)))
       const byId = new Map(approved.map((candidate) => [candidate.id, candidate.contestingFor]))
       const counts = new Map<string, number>()
       for (const candidate of approved) {
@@ -53,14 +61,14 @@ export async function POST(request: NextRequest) {
       }
 
       const [ballot] = await tx.insert(schema.ballots)
-        .values({ electionId: CURRENT_ELECTION_ID, voterId: voterDbId })
+        .values({ electionId, voterId: voterDbId })
         .onConflictDoNothing().returning()
       if (!ballot) return failure("You have already submitted your ballot", 409)
 
       await tx.insert(schema.votes).values(selections.map((selection) => ({
         ...selection,
         voterId: voterDbId,
-        electionId: CURRENT_ELECTION_ID,
+        electionId,
       })))
       return NextResponse.json({ success: true })
     })

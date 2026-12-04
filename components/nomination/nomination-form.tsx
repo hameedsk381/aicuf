@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
+import { ELECTION_POSITIONS } from "@/lib/election-positions"
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { CheckCircle, Upload } from "lucide-react"
@@ -13,17 +14,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024
 const nominationSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   unitName: z.string().min(1, "Please select a unit"),
-  contestingFor: z.enum([
-    "President",
-    "Vice President",
-    "Secretary",
-    "Joint Secretary",
-    "Treasurer",
-    "Social Media Coordinator",
-    "Event Coordinator",
-    "National Team Member",
-    "National Council Member",
-  ] as const),
+  contestingFor: z.enum(ELECTION_POSITIONS),
   nocFile: z
     .any()
     .refine((files) => files?.length === 1, "NOC from Animator is required")
@@ -193,17 +184,7 @@ export default function NominationForm() {
             Contesting For <span className="text-red-500">*</span>
           </label>
           <div className="space-y-2">
-            {[
-              "President",
-              "Vice President",
-              "Secretary",
-              "Joint Secretary",
-              "Treasurer",
-              "Social Media Coordinator",
-              "Event Coordinator",
-              "National Team Member",
-              "National Council Member",
-            ].map((position) => (
+            {ELECTION_POSITIONS.map((position) => (
               <label
                 key={position}
                 className="flex items-center gap-2 cursor-pointer"

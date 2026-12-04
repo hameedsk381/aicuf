@@ -18,18 +18,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Voter ID is required' }, { status: 400 })
     }
 
+    const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, voterId) })
+    if (!voter || voter.status === "rejected") {
+      return NextResponse.json({ error: "Voter is unavailable for enrollment" }, { status: 403 })
+    }
     const enrollment = await readSession(req.cookies.get("voterEnrollment")?.value)
     const session = await readSession(req.cookies.get("voterToken")?.value)
-    if (session?.voterId !== voterId &&
-        !(enrollment?.purpose === "voter-enrollment" && enrollment.account === voterId)) {
+    const signedIn = session?.id === voter.id && session.voterId === voterId &&
+      (session.version ?? 0) === voter.sessionVersion
+    const canEnroll = enrollment?.purpose === "voter-enrollment" && enrollment.account === String(voter.id) &&
+      enrollment.version === voter.sessionVersion
+    if (!signedIn && !canEnroll) {
       return NextResponse.json({ error: "Voter enrollment session required" }, { status: 403 })
     }
+    const challengeKey = `voter_register_challenge:${voter.id}:${voter.sessionVersion}`
 
     if (step === 'options') {
-      const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, voterId) })
-      if (!voter) {
-        return NextResponse.json({ error: 'Voter not found' }, { status: 404 })
-      }
       const options = await generateRegistrationOptions({
         rpName: 'APTSAICUF',
         rpID: getRpID(),
@@ -44,7 +48,7 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      if (!await redis.set(`voter_register_challenge:${voterId}`, options.challenge, 'EX', 60)) {
+      if (!await redis.set(challengeKey, options.challenge, 'EX', 60)) {
         return NextResponse.json({ error: 'Passkey setup is temporarily unavailable' }, { status: 503 })
       }
 
@@ -52,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (step === 'verify' && attestationResponse) {
-      const expectedChallenge = await redis.take(`voter_register_challenge:${voterId}`)
+      const expectedChallenge = await redis.take(challengeKey)
       if (!expectedChallenge) {
         return NextResponse.json({ error: 'Challenge expired or not found' }, { status: 400 })
       }
@@ -62,6 +66,7 @@ export async function POST(req: NextRequest) {
         expectedChallenge,
         expectedOrigin: getExpectedOrigin(),
         expectedRPID: getRpID(),
+        requireUserVerification: true,
       })
 
       if (!verification.verified) {
@@ -69,10 +74,6 @@ export async function POST(req: NextRequest) {
       }
 
       const { credential } = verification.registrationInfo
-      const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, voterId) })
-      if (!voter) {
-        return NextResponse.json({ error: 'Voter not found' }, { status: 404 })
-      }
 
       const credentialData = {
         voterId: voter.id,
@@ -82,7 +83,13 @@ export async function POST(req: NextRequest) {
         transports: Array.isArray(credential.transports) ? credential.transports.join(',') : null,
       }
 
-      await db.insert(schema.voterPasskeyCredentials).values(credentialData)
+      const created = await db.transaction(async (tx) => {
+        const [current] = await tx.select().from(schema.voters).where(eq(schema.voters.id, voter.id)).for("update")
+        if (!current || current.status === "rejected" || current.sessionVersion !== voter.sessionVersion) return false
+        await tx.insert(schema.voterPasskeyCredentials).values(credentialData)
+        return true
+      })
+      if (!created) return NextResponse.json({ error: "Voter enrollment has expired" }, { status: 403 })
 
       const res = NextResponse.json({ success: true })
       res.cookies.set('voterEnrollment', '', { maxAge: 0, path: '/api/auth/passkey' })

@@ -1,36 +1,56 @@
 import { requireAdmin } from "@/lib/admin-access"
-import { NextResponse } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
-import { CURRENT_ELECTION_ID } from "@/lib/election"
-import { eq } from "drizzle-orm"
+import { getCurrentElection } from "@/lib/election"
+import { and, count, eq, isNull } from "drizzle-orm"
 
-export const dynamic = "force-dynamic"
-
-export async function GET() {
+export async function GET(request: NextRequest) {
   const denied = await requireAdmin()
   if (denied) return denied
 
   try {
-    const votes = await db.select().from(schema.votes).where(eq(schema.votes.electionId, CURRENT_ELECTION_ID))
-    const nominations = await db.select().from(schema.nominations)
-    const nomById = new Map(nominations.map(n => [n.id, n]))
-
-    const results: Record<string, { candidateId: number; name: string; unitName: string; count: number }[]> = Object.create(null)
-
-    for (const v of votes as Array<{ position: string; nominationId: number | null }>) {
-      const position = v.position
-      const nom = v.nominationId === null ? undefined : nomById.get(v.nominationId)
-      if (!position || !nom) continue
-      results[position] ||= []
-      const arr = results[position]
-      const existing = arr.find(x => x.candidateId === v.nominationId)
-      if (existing) existing.count += 1
-      else arr.push({ candidateId: nom.id, name: nom.name, unitName: nom.unitName, count: 1 })
+    const id = request.nextUrl.searchParams.get("electionId")
+    const requested = Number(id)
+    if (id !== null && (!Number.isSafeInteger(requested) || requested < 1)) {
+      return NextResponse.json({ success: false, message: "Invalid election ID" }, { status: 400 })
     }
+    return await db.transaction(async (tx) => {
+      const election = id === null ? await getCurrentElection(tx) :
+        (await tx.select().from(schema.elections).where(eq(schema.elections.id, requested)).limit(1))[0]
+      if (!election) return NextResponse.json({ success: false, message: "Election not found" }, { status: 404 })
 
-    return NextResponse.json({ success: true, results })
+      const nominations = await tx.select().from(schema.nominations).where(eq(schema.nominations.electionId, election.id))
+      const totals = await tx.select({ nominationId: schema.votes.nominationId, total: count() })
+        .from(schema.votes).where(eq(schema.votes.electionId, election.id)).groupBy(schema.votes.nominationId)
+      const legacyChoices = await tx.select({ choice: schema.votes.choice, count: count() }).from(schema.votes)
+        .where(and(eq(schema.votes.electionId, election.id), isNull(schema.votes.nominationId)))
+        .groupBy(schema.votes.choice)
+      const byId = new Map(totals.map(({ nominationId, total }) => [nominationId, total]))
+      const results: Record<string, { candidateId: number; name: string; unitName: string; count: number; approved: boolean }[]> = Object.create(null)
+      let unresolvedSelections = byId.get(null) ?? 0
+
+      for (const candidate of nominations) {
+        const count = byId.get(candidate.id) ?? 0
+        if (candidate.status !== "approved" && count === 0) continue
+        const position = candidate.contestingFor
+        results[position] ||= []
+        results[position].push({
+          candidateId: candidate.id, name: candidate.name, unitName: candidate.unitName,
+          count, approved: candidate.status === "approved",
+        })
+      }
+
+      const candidateIds = new Set(nominations.map(({ id }) => id))
+      for (const { nominationId, total } of totals) {
+        if (nominationId !== null && !candidateIds.has(nominationId)) unresolvedSelections += total
+      }
+      const unopposedPositions = Object.entries(results)
+        .filter(([, candidates]) => candidates.length === 1 && candidates[0].approved)
+        .map(([position]) => position)
+      return NextResponse.json({ success: true, election, results, unopposedPositions, unresolvedSelections, legacyChoices })
+    }, { isolationLevel: "repeatable read" })
   } catch (error) {
-    console.error("Admin request failed", error)
-    return NextResponse.json({ success: false, message: 'Failed to load results' }, { status: 500 })
+    console.error("Election results failed", error)
+    return NextResponse.json({ success: false, message: "Failed to load results" }, { status: 500 })
   }
 }
