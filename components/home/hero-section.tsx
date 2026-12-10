@@ -5,9 +5,9 @@ import Image from "next/image"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { Carousel } from "@/components/ui/carousel"
-import { Vote } from "lucide-react"
+import { FilePenLine, Vote } from "lucide-react"
 
-export default function HeroSection() {
+export default function HeroSection({ nominationsOpen }: { nominationsOpen: boolean }) {
   const fadeInUp = {
     hidden: { opacity: 0, y: 20 },
     visible: {
@@ -68,6 +68,11 @@ export default function HeroSection() {
                 <Button asChild variant="outline" className="h-12 border-maroon/30 bg-white px-4 text-base font-semibold text-maroon hover:bg-red-50 sm:px-5">
                   <Link href="/voter/register">Register to vote</Link>
                 </Button>
+                {nominationsOpen && (
+                  <Button asChild variant="outline" className="h-12 gap-2 border-maroon/30 bg-white px-4 text-base font-semibold text-maroon hover:bg-red-50 sm:px-5">
+                    <Link href="/nomination"><FilePenLine className="h-5 w-5" aria-hidden="true" /> Submit a nomination</Link>
+                  </Button>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-maroon">
                 <Link href="/register" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Join APTSAICUF Today</Link>
