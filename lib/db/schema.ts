@@ -1,5 +1,10 @@
 import { pgTable, serial, text, timestamp, varchar, integer, primaryKey, date } from "drizzle-orm/pg-core"
 
+export const siteResetReceipts = pgTable("site_reset_receipts", {
+  keyDigest: varchar("key_digest", { length: 64 }).primaryKey(),
+  completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const registrations = pgTable("registrations", {
   id: serial("id").primaryKey(),
   registrationId: varchar("registration_id", { length: 255 }).notNull().unique(),

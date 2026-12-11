@@ -14,6 +14,15 @@ Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nominati
 
 For an existing deployment, restore the PostgreSQL backup into the Compose database and copy the existing S3 objects into RustFS using the same object keys. Set `S3_BUCKET_NAME` to the target bucket name. The new Compose volumes start empty.
 
+### Full site reset
+
+Use this only with the site's dedicated database, Redis database, and unversioned upload bucket. A successful reset erases accounts, elections, public content, uploaded objects, and cached state. It preserves migrations, the upload bucket, and a minimal receipt to prevent key reuse. It creates no backup.
+
+1. Generate a one-time 64-character hex key with `openssl rand -hex 32`. Store the key privately. Hash its exact value without a newline with `printf '%s' "$RESET_KEY" | openssl dgst -sha256`.
+2. Set `SITE_RESET_API_KEY_SHA256` to the lowercase digest and deploy. Verify all web replicas are in maintenance mode and the old replicas have stopped before calling the endpoint.
+3. Send `POST /api/maintenance/reset` over HTTPS with `Authorization: Bearer <key>` and `X-Confirm-Reset: erase-all-site-data`. Use the key itself in the bearer header. A `200` confirms completion. If a reset reports a failure, keep maintenance enabled and retry using the same key. PostgreSQL changes roll back on failure, while object and cache deletions may already have occurred.
+4. Clear `SITE_RESET_API_KEY_SHA256`, rotate `JWT_SECRET` to invalidate previous sessions, and redeploy. The Compose startup recreates the configured admin account. Create any new elections and public content through the admin interface.
+
 On a server, set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin and rebuild. Next.js embeds public settings at build time.
 
 ## Production operations

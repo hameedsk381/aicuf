@@ -23,6 +23,7 @@ services:
       S3_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-aicuf-uploads}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      SITE_RESET_API_KEY_SHA256: ${SITE_RESET_API_KEY_SHA256:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@aptsaicuf.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       SMTP_HOST: ${SMTP_HOST:-}

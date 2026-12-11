@@ -3,6 +3,14 @@ import { readSession } from "@/lib/session"
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname
+  if (path === "/api/maintenance/reset" || path === "/api/health") return NextResponse.next()
+  if (process.env.SITE_RESET_API_KEY_SHA256) {
+    return new NextResponse("Site maintenance in progress", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "300" },
+    })
+  }
+  if (!/^\/(?:admin|member|api\/(?:admin|files))(?:\/|$)/.test(path)) return NextResponse.next()
   const session = await readSession(request.cookies.get("token")?.value)
   const isMemberSession = typeof session?.id === "number" && typeof session.email === "string"
   const isAdmin = isMemberSession && session?.role === "admin"
@@ -40,5 +48,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/member/:path*", "/api/admin/:path*", "/api/files/:path*"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 }
