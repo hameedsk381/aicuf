@@ -8,4 +8,6 @@ export const ELECTION_POSITIONS = [
     "Event Coordinator",
     "National Team Member",
     "National Council Member",
+    "Women Commission",
+    "Ecology Commission",
 ] as const
