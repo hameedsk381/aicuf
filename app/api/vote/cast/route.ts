@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import { db, schema } from "@/lib/db"
-import { getCurrentElection } from "@/lib/election"
+import { getCurrentElection, votingIsOpen } from "@/lib/election"
 import { readSession } from "@/lib/session"
 
 const ballotSchema = z.object({
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   try {
     return await db.transaction(async (tx) => {
       const election = await getCurrentElection(tx, "share")
-      if (election?.status !== "open" || election.id !== electionId) {
+      if (!election || election.id !== electionId || !votingIsOpen(election)) {
         return failure("This election is no longer open. Reload the ballot.", 409)
       }
       const [voter] = await tx.select().from(schema.voters)
@@ -59,6 +59,7 @@ export async function POST(request: NextRequest) {
         byId.get(nominationId) !== position || (counts.get(position) ?? 0) < 2)) {
         return failure("Invalid candidate for position", 400)
       }
+      if (!votingIsOpen(election)) return failure("The voting window has ended", 409)
 
       const [ballot] = await tx.insert(schema.ballots)
         .values({ electionId, voterId: voterDbId })

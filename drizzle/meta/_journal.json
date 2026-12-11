@@ -71,6 +71,13 @@
       "when": 1796973463997,
       "tag": "0009_separate_vote_selections",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796973954714,
+      "tag": "0010_schedule_2026_election",
+      "breakpoints": true
     }
   ]
 }

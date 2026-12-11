@@ -1,5 +1,5 @@
 import { ELECTION_POSITIONS } from "@/lib/election-positions"
-import { getCurrentElection } from "@/lib/election"
+import { getCurrentElection, nominationsAreOpen } from "@/lib/election"
 import { randomUUID } from "node:crypto"
 import { z } from "zod"
 import { NextRequest, NextResponse } from "next/server"
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     }
 
     const election = await getCurrentElection()
-    if (election?.status !== "draft") {
+    if (!election || !nominationsAreOpen(election)) {
       return NextResponse.json({ success: false, message: "Nominations are closed" }, { status: 409 })
     }
     const formData = await request.formData().catch(() => null)
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     })
     const nomination = await db.transaction(async (tx) => {
       const current = await getCurrentElection(tx, "share")
-      if (current?.status !== "draft" || current.id !== election.id) return null
+      if (!current || !nominationsAreOpen(current) || current.id !== election.id) return null
       const [created] = await tx.insert(schema.nominations).values({
         ...parsed.data,
         electionId: election.id,

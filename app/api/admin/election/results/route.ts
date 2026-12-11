@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/admin-access"
 import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
-import { getCurrentElection } from "@/lib/election"
+import { electionWindow, getCurrentElection } from "@/lib/election"
 import { and, count, eq, isNull } from "drizzle-orm"
 
 export async function GET(request: NextRequest) {
@@ -18,7 +18,8 @@ export async function GET(request: NextRequest) {
       const election = id === null ? await getCurrentElection(tx) :
         (await tx.select().from(schema.elections).where(eq(schema.elections.id, requested)).limit(1))[0]
       if (!election) return NextResponse.json({ success: false, message: "Election not found" }, { status: 404 })
-      if (election.status !== "closed") return NextResponse.json({ success: true, election, sealed: true })
+      const scheduledVotingEnded = election.status === "open" && electionWindow(election.votingStartAt, election.votingEndAt) === "ended"
+      if (election.status !== "closed" && !scheduledVotingEnded) return NextResponse.json({ success: true, election, sealed: true })
 
       const nominations = await tx.select().from(schema.nominations).where(eq(schema.nominations.electionId, election.id))
       const totals = await tx.select({ nominationId: schema.votes.nominationId, total: count() })

@@ -44,6 +44,13 @@ export async function POST(request: NextRequest) {
 
     if (action.action !== "close") {
       if (election.status !== "draft") return conflict("Only a draft election can open or be finalized as unopposed")
+      const now = new Date()
+      if (election.nominationsEndAt && now < election.nominationsEndAt) {
+        return conflict("Wait until the scheduled nomination window ends before locking the candidate slate")
+      }
+      if (action.action === "open" && election.votingEndAt && now >= election.votingEndAt) {
+        return conflict("The scheduled voting window has ended")
+      }
       const candidates = await tx.select({ position: schema.nominations.contestingFor }).from(schema.nominations)
         .where(and(eq(schema.nominations.electionId, election.id), eq(schema.nominations.status, "approved")))
       if (!candidates.length) return conflict("Approve at least one candidate first")
@@ -56,6 +63,8 @@ export async function POST(request: NextRequest) {
       if (action.action === "finalize-unopposed" && contested) return conflict("This slate has contested positions. Open voting to collect ballots.")
     } else if (election.status !== "open") {
       return conflict("Only an open election can close")
+    } else if (election.votingEndAt && new Date() < election.votingEndAt) {
+      return conflict("Voting closes at the scheduled end time")
     }
 
     const [updated] = await tx.update(schema.elections)

@@ -20,8 +20,8 @@ type Results = { election: Election; sealed: true } | {
 const electionActions = {
   open: {
     label: "Open voting",
-    description: "The approved candidate slate will be frozen and verified voters can submit ballots.",
-    feedback: "Voting is open. The candidate slate is frozen.",
+    description: "The approved candidate slate will be frozen. Verified voters can submit ballots during the voting window.",
+    feedback: "The candidate slate is frozen and the ballot is ready.",
   },
   close: {
     label: "Close voting",

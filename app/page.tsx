@@ -2,7 +2,7 @@ import dynamic from "next/dynamic"
 import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import HeroSection from "@/components/home/hero-section"
-import { getCurrentElection } from "@/lib/election"
+import { getCurrentElection, nominationsAreOpen } from "@/lib/election"
 import { listUpcomingEvents } from "@/lib/content"
 
 export const revalidate = 0
@@ -32,7 +32,7 @@ export default async function Home() {
     <div className="flex flex-col min-h-screen bg-white">
       <Header />
       <main className="flex-1" id="main-content" role="main">
-        <HeroSection nominationsOpen={election?.status === "draft"} />
+        <HeroSection nominationsOpen={nominationsAreOpen(election)} />
         <AboutPreview />
         <MissionVision />
         <ProgramsPreview />

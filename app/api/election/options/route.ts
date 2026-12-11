@@ -1,4 +1,4 @@
-import { getCurrentElection } from "@/lib/election"
+import { getCurrentElection, votingIsOpen } from "@/lib/election"
 import { NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
 import { and, eq } from "drizzle-orm"
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic"
 export async function GET() {
   try {
     const election = await getCurrentElection()
-    if (election?.status !== "open") {
+    if (!election || !votingIsOpen(election)) {
       return NextResponse.json({ success: false, message: "Voting is closed" }, { status: 409 })
     }
     const approved = await db.select().from(schema.nominations).where(and(
