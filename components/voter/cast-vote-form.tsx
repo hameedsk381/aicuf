@@ -11,6 +11,7 @@ export default function CastVoteForm() {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [electionId, setElectionId] = useState<number>()
+  const [electionName, setElectionName] = useState("")
   const [positions, setPositions] = useState<{ position: string; candidates: { id: number; name: string; unitName: string }[] }[]>([])
   const [selections, setSelections] = useState<Record<string, number | null>>({})
 
@@ -57,6 +58,7 @@ export default function CastVoteForm() {
       if (!verifyRes.ok) throw new Error(verifyData.error || "Passkey authentication failed")
 
       setElectionId(optionsData.electionId)
+      setElectionName(optionsData.electionName)
       setPositions(positionsLoaded)
       const init: Record<string, number | null> = {}
       for (const p of positionsLoaded) {
@@ -157,6 +159,7 @@ export default function CastVoteForm() {
       )}
       {step === "vote" && (
         <>
+          <h2 className="text-lg font-semibold text-maroon">{electionName}</h2>
           <div className="grid gap-6">
             {positions.map(p => (
               <fieldset key={p.position} className="grid gap-2">

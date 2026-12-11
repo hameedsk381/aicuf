@@ -25,7 +25,7 @@ export async function GET() {
       .filter(([, list]) => list.length > 1)
       .map(([position, candidates]) => ({ position, candidates }))
 
-    return NextResponse.json({ success: true, electionId: election.id, positions })
+    return NextResponse.json({ success: true, electionId: election.id, electionName: election.name, positions })
   } catch (error) {
     console.error("Election options failed", error)
     return NextResponse.json({ success: false, message: 'Failed to load election options' }, { status: 500 })

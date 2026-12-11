@@ -64,6 +64,13 @@
       "when": 1796947200000,
       "tag": "0008_name_2026_election",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796973463997,
+      "tag": "0009_separate_vote_selections",
+      "breakpoints": true
     }
   ]
 }

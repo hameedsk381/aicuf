@@ -8,13 +8,34 @@ import { adminRequest } from "@/components/admin/admin-data"
 
 type Election = { id: number; name: string; status: "draft" | "open" | "closed" }
 type Candidate = { candidateId: number; name: string; unitName: string; count: number; approved: boolean }
-type Results = {
+type Results = { election: Election; sealed: true } | {
   election: Election
+  sealed: false
   results: Record<string, Candidate[]>
   unopposedPositions: string[]
   unresolvedSelections: number
   legacyChoices: { choice: string | null; count: number }[]
 }
+
+const electionActions = {
+  open: {
+    label: "Open voting",
+    description: "The approved candidate slate will be frozen and verified voters can submit ballots.",
+    feedback: "Voting is open. The candidate slate is frozen.",
+  },
+  close: {
+    label: "Close voting",
+    description: "Voting will end immediately. This election’s tally will be final.",
+    feedback: "Voting is closed and the tally is final.",
+  },
+  "finalize-unopposed": {
+    label: "Finalize unopposed slate",
+    description: "Use this when every approved candidate is unopposed. This closes nominations and finalizes the election without opening a ballot.",
+    feedback: "The unopposed slate is final.",
+  },
+}
+
+type ElectionAction = keyof typeof electionActions
 
 const stages = [
   { status: "draft", title: "Review nominations" },
@@ -33,7 +54,7 @@ export default function AdminElectionResultsPage() {
   const [error, setError] = useState("")
   const [reportError, setReportError] = useState("")
   const [feedback, setFeedback] = useState("")
-  const [confirm, setConfirm] = useState<"open" | "close">()
+  const [confirm, setConfirm] = useState<ElectionAction>()
   const [revision, setRevision] = useState(0)
   const [reportRevision, setReportRevision] = useState(0)
   const current = elections[0]
@@ -63,7 +84,7 @@ export default function AdminElectionResultsPage() {
     setReportRevision((value) => value + 1)
   }
 
-  async function changeElection(action: "create" | "open" | "close") {
+  async function changeElection(action: "create" | ElectionAction) {
     setPending(true)
     setError("")
     setFeedback("")
@@ -79,7 +100,7 @@ export default function AdminElectionResultsPage() {
       setSelected(data.election.id)
       setName("")
       setConfirm(undefined)
-      setFeedback(action === "create" ? "Draft election created." : action === "open" ? "Voting is open. The candidate slate is frozen." : "Voting is closed and the tally is final.")
+      setFeedback(action === "create" ? "Draft election created." : electionActions[action].feedback)
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not update the election.")
     } finally {
@@ -106,6 +127,7 @@ export default function AdminElectionResultsPage() {
             <Link className="admin-button-secondary" href="/admin/nominations"><FileCheck2 className="h-4 w-4" aria-hidden="true" /> Nominations</Link>
             <Link className="admin-button-secondary" href="/admin/voters"><UsersRound className="h-4 w-4" aria-hidden="true" /> Voter roll</Link>
             <button className="admin-button" onClick={() => { setError(""); setConfirm("open") }}>Open voting <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+            <button className="admin-button-secondary" onClick={() => { setError(""); setConfirm("finalize-unopposed") }}>Finalize unopposed slate</button>
           </>}
           {current.status === "open" && <button className="admin-button" onClick={() => { setError(""); setConfirm("close") }}>Close voting</button>}
         </div>
@@ -146,7 +168,10 @@ export default function AdminElectionResultsPage() {
       </div>
       {reportError && <AdminNotice error>{reportError}</AdminNotice>}
       {reportLoading && <div className="admin-card"><AdminLoading label="Loading results…" /></div>}
-      {!reportLoading && report && report.election.id === selected && <div className="space-y-4">
+      {!reportLoading && report?.sealed && report.election.id === selected && <div className="admin-card">
+        <AdminEmpty title="Results are available after the election closes" />
+      </div>}
+      {!reportLoading && report && !report.sealed && report.election.id === selected && <div className="space-y-4">
         {report.unresolvedSelections > 0 && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           {report.unresolvedSelections} historical selections have no candidate mapping and are excluded from candidate totals.
         </p>}
@@ -187,17 +212,15 @@ export default function AdminElectionResultsPage() {
       </div>}
     </section>}
 
-    {confirm && <AdminDialog title={confirm === "open" ? "Open voting?" : "Close voting?"} description={current?.name}
+    {confirm && <AdminDialog title={`${electionActions[confirm].label}?`} description={current?.name}
       busy={pending} onClose={() => { setConfirm(undefined); setError("") }}>
       <div className="space-y-4">
-        <p className="text-sm leading-6 text-stone-700">{confirm === "open"
-          ? "The approved candidate slate will be frozen and verified voters can submit ballots."
-          : "Voting will end immediately. This election’s tally will be final."}</p>
+        <p className="text-sm leading-6 text-stone-700">{electionActions[confirm].description}</p>
         {error && <AdminNotice error>{error}</AdminNotice>}
         <div className="flex justify-end gap-2">
           <button className="admin-button-secondary" disabled={pending} onClick={() => { setConfirm(undefined); setError("") }}>Cancel</button>
           <button className="admin-button" disabled={pending} onClick={() => changeElection(confirm)}>
-            {pending ? "Working…" : confirm === "open" ? "Open voting" : "Close voting"}
+            {pending ? "Working…" : electionActions[confirm].label}
           </button>
         </div>
       </div>

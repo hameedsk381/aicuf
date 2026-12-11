@@ -108,12 +108,10 @@ export const ballots = pgTable("ballots", {
 
 export const votes = pgTable('votes', {
   id: serial('id').primaryKey(),
-  voterId: integer('voter_id').references(() => voters.id),
   electionId: integer('election_id').notNull().references(() => elections.id),
   position: varchar('position', { length: 100 }).notNull(),
   nominationId: integer('nomination_id').references(() => nominations.id),
   choice: text('choice'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
 

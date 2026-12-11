@@ -67,7 +67,6 @@ export async function POST(request: NextRequest) {
 
       await tx.insert(schema.votes).values(selections.map((selection) => ({
         ...selection,
-        voterId: voterDbId,
         electionId,
       })))
       return NextResponse.json({ success: true })

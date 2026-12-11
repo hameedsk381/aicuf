@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
       const election = id === null ? await getCurrentElection(tx) :
         (await tx.select().from(schema.elections).where(eq(schema.elections.id, requested)).limit(1))[0]
       if (!election) return NextResponse.json({ success: false, message: "Election not found" }, { status: 404 })
+      if (election.status !== "closed") return NextResponse.json({ success: true, election, sealed: true })
 
       const nominations = await tx.select().from(schema.nominations).where(eq(schema.nominations.electionId, election.id))
       const totals = await tx.select({ nominationId: schema.votes.nominationId, total: count() })
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
       const unopposedPositions = Object.entries(results)
         .filter(([, candidates]) => candidates.length === 1 && candidates[0].approved)
         .map(([position]) => position)
-      return NextResponse.json({ success: true, election, results, unopposedPositions, unresolvedSelections, legacyChoices })
+      return NextResponse.json({ success: true, election, sealed: false, results, unopposedPositions, unresolvedSelections, legacyChoices })
     }, { isolationLevel: "repeatable read" })
   } catch (error) {
     console.error("Election results failed", error)
