@@ -3,6 +3,7 @@ import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import HeroSection from "@/components/home/hero-section"
 import { getCurrentElection } from "@/lib/election"
+import { listUpcomingEvents } from "@/lib/content"
 
 export const revalidate = 0
 
@@ -16,10 +17,16 @@ const ContactPreview = dynamic(() => import("@/components/home/contact-preview")
 const NewsletterSection = dynamic(() => import("@/components/home/newsletter-section"))
 
 export default async function Home() {
-  const election = await getCurrentElection().catch((error: unknown) => {
-    console.error("Could not load the homepage election status", error)
-    return undefined
-  })
+  const [election, events] = await Promise.all([
+    getCurrentElection().catch((error: unknown) => {
+      console.error("Could not load the homepage election status", error)
+      return undefined
+    }),
+    listUpcomingEvents().catch((error: unknown) => {
+      console.error("Could not load upcoming events", error)
+      return undefined
+    }),
+  ])
 
   return (
     <div className="flex flex-col min-h-screen bg-white">
@@ -29,7 +36,7 @@ export default async function Home() {
         <AboutPreview />
         <MissionVision />
         <ProgramsPreview />
-        <EventsPreview />
+        <EventsPreview events={events} />
         <CentennialCelebration />
         <GalleryPreview />
         <ContactPreview />

@@ -3,10 +3,10 @@ import Footer from "@/components/layout/footer"
 import PageHeader from "@/components/shared/page-header"
 import SectionHeader from "@/components/shared/section-header"
 import NewsletterSection from "@/components/home/newsletter-section"
-import { ArrowRight, Calendar, MapPin } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import Image from "next/image"
-import { Button } from "@/components/ui/button"
-import Link from "next/link"
+import EventsPreview from "@/components/home/events-preview"
+import { listUpcomingEvents } from "@/lib/content"
 
 export const metadata = {
   title: "Programs & Initiatives",
@@ -20,7 +20,14 @@ export const metadata = {
   },
 }
 
-export default function ProgramsPage() {
+export const revalidate = 0
+
+export default async function ProgramsPage() {
+  const events = await listUpcomingEvents().catch((error: unknown) => {
+    console.error("Could not load upcoming events", error)
+    return undefined
+  })
+
   return (
     <div className="flex flex-col min-h-screen bg-white">
       <Header />
@@ -187,74 +194,7 @@ export default function ProgramsPage() {
           </div>
         </section>
 
-        <section className="w-full site-section bg-blue-50">
-          <div className="site-container">
-            <SectionHeader
-              title="Upcoming Program Events"
-              description="Join us for these upcoming program activities"
-              subtitle="Get Involved"
-            />
-            <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:gap-8 md:grid-cols-2 lg:grid-cols-3">
-              <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
-                <div className="flex items-center gap-4 mb-4">
-                  <Calendar className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground font-extralight">June 15-20, 2025</span>
-                </div>
-                <h3 className="text-xl font-light mb-2 text-maroon">Leadership Development Workshop</h3>
-                <p className="text-muted-foreground font-extralight">
-                  A comprehensive workshop on leadership skills, social analysis, and organizational development.
-                </p>
-                <div className="flex items-center gap-4 mt-4">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground font-extralight">Hyderabad, Telangana</span>
-                </div>
-                <Link href="/register">
-                  <Button className="mt-6 w-full rounded-none bg-maroon hover:bg-maroon/90 text-white">
-                    Register Now
-                  </Button>
-                </Link>
-              </div>
-              <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
-                <div className="flex items-center gap-4 mb-4">
-                  <Calendar className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground font-extralight">July 8-10, 2025</span>
-                </div>
-                <h3 className="text-xl font-light mb-2 text-maroon">Rural Exposure Program</h3>
-                <p className="text-muted-foreground font-extralight">
-                  An immersion experience in rural villages to understand the challenges faced by rural communities.
-                </p>
-                <div className="flex items-center gap-4 mt-4">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground font-extralight">Vijayawada, Andhra Pradesh</span>
-                </div>
-                <Link href="/register">
-                  <Button className="mt-6 w-full rounded-none bg-maroon hover:bg-maroon/90 text-white">
-                    Register Now
-                  </Button>
-                </Link>
-              </div>
-              <div className="group relative overflow-hidden border border-primary/10 p-6 transition-all hover:border-primary/30 hover:shadow-sm rounded-lg bg-white">
-                <div className="flex items-center gap-4 mb-4">
-                  <Calendar className="h-5 w-5 text-primary" />
-                  <span className="text-sm text-muted-foreground font-extralight">August 12-14, 2025</span>
-                </div>
-                <h3 className="text-xl font-light mb-2 text-maroon">Spiritual Retreat</h3>
-                <p className="text-muted-foreground font-extralight">
-                  A three-day retreat focusing on prayer, reflection, and spiritual renewal.
-                </p>
-                <div className="flex items-center gap-4 mt-4">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground font-extralight">Secunderabad, Telangana</span>
-                </div>
-                <Link href="/register">
-                  <Button className="mt-6 w-full rounded-none bg-maroon hover:bg-maroon/90 text-white">
-                    Register Now
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
+        <EventsPreview events={events} title="Upcoming Program Events" subtitle="Get Involved" />
 
         <NewsletterSection />
       </main>
