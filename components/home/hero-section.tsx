@@ -66,11 +66,11 @@ export default function HeroSection({ nominationsOpen }: { nominationsOpen: bool
                   <Link href="/vote"><Vote className="h-5 w-5" aria-hidden="true" /> Cast your vote</Link>
                 </Button>
                 <Button asChild variant="outline" className="h-12 border-maroon/30 bg-white px-4 text-base font-semibold text-maroon hover:bg-red-50 sm:px-5">
-                  <Link href="/voter/register">Register to vote</Link>
+                  <Link href="/voter/register">Voter registration</Link>
                 </Button>
                 {nominationsOpen && (
                   <Button asChild variant="outline" className="h-12 gap-2 border-maroon/30 bg-white px-4 text-base font-semibold text-maroon hover:bg-red-50 sm:px-5">
-                    <Link href="/nomination"><FilePenLine className="h-5 w-5" aria-hidden="true" /> Submit a nomination</Link>
+                    <Link href="/nomination"><FilePenLine className="h-5 w-5" aria-hidden="true" /> Candidate nomination</Link>
                   </Button>
                 )}
               </div>
