@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Plus } from "lucide-react"
-import { AdminEmpty, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
+import { AdminDialog, AdminEmpty, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
 import type { ContentFields } from "@/lib/content-schema"
 
 type ContentItem = Omit<ContentFields, "location" | "fee" | "deadline" | "author" | "image"> & {
@@ -33,6 +33,28 @@ export default function ContentAdmin() {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
+  const [saved, setSaved] = useState(empty)
+  const [deleting, setDeleting] = useState(false)
+  const dirty = (Object.keys(empty) as (keyof ContentFields)[]).some((field) => draft[field] !== saved[field])
+
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = "" }
+    // Sidebar links change pages without unloading, so ask on those clicks too.
+    const guard = (event: MouseEvent) => {
+      const link = (event.target as Element).closest("a[href]")
+      if (link && !window.confirm("Discard your unsaved changes?")) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener("beforeunload", warn)
+    document.addEventListener("click", guard, true)
+    return () => {
+      window.removeEventListener("beforeunload", warn)
+      document.removeEventListener("click", guard, true)
+    }
+  }, [dirty])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,14 +70,16 @@ export default function ContentAdmin() {
 
   function select(item?: ContentItem) {
     setSelectedId(item?.id)
-    setDraft(item ? {
+    const fields = item ? {
       ...item,
       location: item.location ?? "",
       fee: item.fee ?? "",
       deadline: item.deadline ?? "",
       author: item.author ?? "",
       image: item.image ?? "",
-    } : empty)
+    } : empty
+    setDraft(fields)
+    setSaved(fields)
     setMessage("")
     setError("")
   }
@@ -99,7 +123,27 @@ export default function ContentAdmin() {
     ]),
   ]
 
+  async function remove() {
+    if (!selectedId) return
+    setSaving(true)
+    setMessage("")
+    setError("")
+    try {
+      const response = await fetch(`/api/admin/content?id=${selectedId}`, { method: "DELETE" })
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || "Could not delete content")
+      setItems((current) => current.filter(({ id }) => id !== selectedId))
+      select()
+      setMessage("Entry deleted.")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete content")
+    } finally {
+      setDeleting(false)
+      setSaving(false)
+    }
+  }
+
   function openEditor(item?: ContentItem) {
+    if (dirty && !window.confirm("Discard your unsaved changes?")) return
     select(item)
     titleField.current?.focus()
   }
@@ -168,13 +212,22 @@ export default function ContentAdmin() {
           {draft.kind === "news" && <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Article text
             <textarea className="admin-field" rows={6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} />
           </label>}
-          <div className="sm:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
             <button type="submit" className="admin-button">{saving ? "Saving…" : draft.status === "draft" ? "Save draft" : "Save and publish"}</button>
+            {selectedId && <button type="button" className="min-h-10 px-2 text-sm font-semibold text-rose-800 hover:underline"
+              onClick={() => setDeleting(true)}>Delete entry</button>}
           </div>
         </fieldset>
         {error && <div className="mt-4"><AdminNotice error>{error}</AdminNotice></div>}
         {message && <div className="mt-4"><AdminNotice>{message}</AdminNotice></div>}
       </form>
     </div>
+    {deleting && <AdminDialog title="Delete this entry?" description={saved.title} busy={saving} onClose={() => setDeleting(false)}>
+      <p className="mb-4 text-sm text-stone-700">It will be removed from the website. This cannot be undone.</p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button className="admin-button-secondary" disabled={saving} onClick={() => setDeleting(false)}>Cancel</button>
+        <button className="admin-button" disabled={saving} onClick={remove}>{saving ? "Deleting…" : "Delete entry"}</button>
+      </div>
+    </AdminDialog>}
   </AdminPage>
 }

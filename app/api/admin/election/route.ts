@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/admin-access"
 import { db, schema } from "@/lib/db"
 import { getCurrentElection } from "@/lib/election"
 import { ELECTION_POSITIONS } from "@/lib/election-positions"
+import { recordAdminAction } from "@/lib/audit"
 
 export async function GET() {
   const denied = await requireAdmin()
@@ -31,9 +32,15 @@ async function readiness(electionId: number) {
   }
 }
 
+const moment = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
+
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), name: z.string().trim().min(1).max(200) }),
   z.object({ action: z.enum(["open", "close", "finalize-unopposed"]), electionId: z.number().int().positive() }),
+  z.object({
+    action: z.literal("schedule"), electionId: z.number().int().positive(),
+    nominationsStartAt: moment, nominationsEndAt: moment, votingStartAt: moment, votingEndAt: moment,
+  }),
 ])
 
 function conflict(message: string) {
@@ -55,9 +62,23 @@ export async function POST(request: NextRequest) {
     if (action.action === "create") {
       if (election && election.status !== "closed") return conflict("Close the current election first")
       const [created] = await tx.insert(schema.elections).values({ name: action.name }).returning()
+      await recordAdminAction("Created election", created.name, tx)
       return NextResponse.json({ election: created }, { status: 201 })
     }
     if (election?.id !== action.electionId) return conflict("The current election has changed")
+
+    if (action.action === "schedule") {
+      const { nominationsStartAt, nominationsEndAt, votingStartAt, votingEndAt } = action
+      if (election.status !== "draft") return conflict("Only a draft election can be rescheduled")
+      if (nominationsStartAt >= nominationsEndAt || nominationsEndAt > votingStartAt || votingStartAt >= votingEndAt) {
+        return conflict("Nominations must end after they start and before voting, and voting must end after it starts")
+      }
+      const [scheduled] = await tx.update(schema.elections)
+        .set({ nominationsStartAt, nominationsEndAt, votingStartAt, votingEndAt })
+        .where(eq(schema.elections.id, election.id)).returning()
+      await recordAdminAction("Changed election schedule", `${election.name}; nominations ${nominationsStartAt.toISOString()} to ${nominationsEndAt.toISOString()}, voting ${votingStartAt.toISOString()} to ${votingEndAt.toISOString()}`, tx)
+      return NextResponse.json({ election: scheduled })
+    }
 
     if (action.action !== "close") {
       if (election.status !== "draft") return conflict("Only a draft election can open or be finalized as unopposed")
@@ -87,6 +108,8 @@ export async function POST(request: NextRequest) {
     const [updated] = await tx.update(schema.elections)
       .set(action.action === "open" ? { status: "open", openedAt: new Date() } : { status: "closed", closedAt: new Date() })
       .where(eq(schema.elections.id, election.id)).returning()
+    const labels = { open: "Opened voting", close: "Closed voting", "finalize-unopposed": "Finalized unopposed slate" }
+    await recordAdminAction(labels[action.action], election.name, tx)
     return NextResponse.json({ election: updated })
   })
 }

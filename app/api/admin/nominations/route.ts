@@ -4,6 +4,8 @@ import { db, schema } from "@/lib/db"
 import { getCurrentElection } from "@/lib/election"
 import { and, desc, eq } from "drizzle-orm"
 import { z } from "zod"
+import { recordAdminAction } from "@/lib/audit"
+import { BUCKET_NAME, getStorageClient } from "@/lib/storage"
 
 export async function GET() {
   const denied = await requireAdmin()
@@ -42,16 +44,26 @@ function problem(message: string, status: number) {
 
 async function mutate(id: number, status?: "pending" | "approved" | "rejected") {
   try {
-    return await db.transaction(async (tx) => {
+    let removedFile: string | undefined
+    const response = await db.transaction(async (tx) => {
       const election = await getCurrentElection(tx, "share")
       if (election?.status !== "draft") return problem("The candidate slate is frozen", 409)
       const match = and(eq(schema.nominations.id, id), eq(schema.nominations.electionId, election.id))
       const [nomination] = status
         ? await tx.update(schema.nominations).set({ status }).where(match).returning()
         : await tx.delete(schema.nominations).where(match).returning()
-      return nomination ? NextResponse.json({ success: true }) :
-        problem("Nomination not found in the current election", 404)
+      if (!nomination) return problem("Nomination not found in the current election", 404)
+      if (!status) removedFile = nomination.nocFilePath
+      await recordAdminAction(status ? `Set nomination to ${status}` : "Deleted nomination",
+        `${nomination.name}, ${nomination.contestingFor}`, tx)
+      return NextResponse.json({ success: true })
     })
+    // Remove the document only after the row is gone. A failure here leaves an unused file behind.
+    if (removedFile?.startsWith("noc/")) {
+      await getStorageClient().removeObject(BUCKET_NAME, removedFile)
+        .catch((error) => console.error("Could not remove nomination document", removedFile, error))
+    }
+    return response
   } catch (error) {
     console.error("Nomination update failed", error)
     return problem("Failed to update nomination", 500)

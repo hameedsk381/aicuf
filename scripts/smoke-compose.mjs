@@ -44,10 +44,6 @@ const login = await request("/api/auth/login", {
   body: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD, requireAdmin: true },
 })
 const admin = login.headers.getSetCookie()[0].split(";")[0]
-const registrations = await (await request("/api/admin/registrations", { cookie: admin })).json()
-assert.ok(registrations.data.length)
-assert.ok(registrations.data.every((record) => !Object.hasOwn(record, "password")))
-
 const password = "smoke-member-password"
 await request("/api/register", { body: {
   applicationType: "membership", name: "Smoke Member", gender: "male", registrationNo: "SMOKE-1", course: "Test",
@@ -56,6 +52,15 @@ await request("/api/register", { body: {
   declaration: true, additionalMessage: "A message longer than two characters",
 } })
 await request("/api/auth/login", { body: { email: "SMOKE.MEMBER@example.test", password } })
+
+const registrations = await (await request("/api/admin/registrations", { cookie: admin })).json()
+assert.ok(registrations.data.every((record) => !Object.hasOwn(record, "password") && record.role !== "admin"))
+const smokeMember = registrations.data.find(({ emailId }) => emailId === "smoke.member@example.test")
+assert.ok(smokeMember)
+const adminId = Number(query("SELECT id FROM registrations WHERE role = 'admin' LIMIT 1"))
+await request(`/api/admin/registrations?id=${adminId}`, { cookie: admin, method: "DELETE", status: 409 })
+query(`INSERT INTO passkey_credentials (user_id, credential_id, public_key) VALUES (${smokeMember.id}, 'bWVtYmVy', 'dGVzdA==')`)
+await request(`/api/admin/registrations?id=${smokeMember.id}`, { cookie: admin, method: "DELETE" })
 
 const form = new FormData()
 form.set("name", "Smoke Candidate")
@@ -87,6 +92,8 @@ await request(`/api/admin/content?id=${content.item.id}`, {
   method: "PATCH", cookie: admin, body: { ...draft, status: "published" },
 })
 await request("/news/smoke-draft")
+await request(`/api/admin/content?id=${content.item.id}`, { method: "DELETE", cookie: admin })
+await request(`/api/admin/content?id=${content.item.id}`, { method: "DELETE", cookie: admin, status: 404 })
 
 assert.ok(Number.isSafeInteger(candidate.id))
 const electionId = nominees.election.id
@@ -178,6 +185,33 @@ await electionAction("create", { name: "Next smoke election" }, 201)
 const archived = await (await request(`/api/admin/election/results?electionId=${electionId}`, { cookie: admin })).json()
 assert.equal(archived.election.status, "closed")
 assert.equal(archived.results.President.find(({ candidateId }) => candidateId === candidate.id).count, 1)
+
+const { elections: [next] } = await (await request("/api/admin/election", { cookie: admin })).json()
+const schedule = {
+  action: "schedule", electionId: next.id,
+  nominationsStartAt: "2020-01-01T00:00:00+05:30", nominationsEndAt: "2099-01-01T00:00:00+05:30",
+  votingStartAt: "2099-01-02T09:00:00+05:30", votingEndAt: "2099-01-02T18:00:00+05:30",
+}
+await request("/api/admin/election", { cookie: admin, body: { ...schedule, votingEndAt: schedule.votingStartAt }, status: 409 })
+await request("/api/admin/election", { cookie: admin, body: schedule })
+await request("/api/admin/election", { cookie: admin, body: { ...schedule, electionId }, status: 409 })
+
+// Clear the nomination rate limit, then check that deleting a nomination removes its document.
+execFileSync("docker", ["compose", ...fixtures.slice(0, -1), "redis", "redis-cli", "flushdb"])
+form.set("contestingFor", "President")
+const extra = await (await request("/api/nomination", { body: form })).json()
+const pending = await (await request("/api/admin/nominations", { cookie: admin })).json()
+const { nocFilePath } = pending.data.find(({ id }) => id === extra.data.nominationId)
+await request(`/api/files/${nocFilePath}`, { cookie: admin })
+await request(`/api/admin/nominations?id=${extra.data.nominationId}`, { cookie: admin, method: "DELETE" })
+await request(`/api/files/${nocFilePath}`, { cookie: admin, status: 404 })
+
+await request("/api/admin/audit", { status: 401 })
+const { data: activity } = await (await request("/api/admin/audit", { cookie: admin })).json()
+for (const action of ["Deleted registration", "Deleted content", "Deleted nomination", "Opened voting",
+  "Closed voting", "Changed election schedule", "Updated voter", "Reset passkeys and created setup link"]) {
+  assert.ok(activity.some((entry) => entry.action === action && entry.adminEmail === process.env.ADMIN_EMAIL), action)
+}
 
 const legacyDatabase = "aicuf_legacy_upgrade_test"
 query(`CREATE DATABASE ${legacyDatabase}`)

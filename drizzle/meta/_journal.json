@@ -92,6 +92,13 @@
       "when": 1797221018592,
       "tag": "0012_restore_2026_election",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797269981135,
+      "tag": "0013_admin_audit_log",
+      "breakpoints": true
     }
   ]
 }

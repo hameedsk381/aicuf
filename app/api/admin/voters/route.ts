@@ -5,6 +5,7 @@ import { desc, eq } from "drizzle-orm"
 import { z } from "zod"
 import { normalizeVoterId } from "@/lib/webauthn-utils"
 import { getCurrentElection } from "@/lib/election"
+import { recordAdminAction } from "@/lib/audit"
 import { randomUUID } from "node:crypto"
 
 export async function GET() {
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
       status: 'pending',
       createdAt: new Date(),
     })
+    await recordAdminAction("Added voter", `${name} (${voterId})`)
 
     return NextResponse.json({ success: true, voterId })
   } catch (error) {
@@ -108,6 +110,12 @@ export async function PATCH(request: NextRequest) {
       await tx.update(schema.voters).set({
         ...updates, sessionVersion: revoke ? voter.sessionVersion + 1 : voter.sessionVersion,
       }).where(eq(schema.voters.id, id))
+      const changes = Object.entries(updates)
+        .filter(([field, value]) => voter[field as keyof typeof voter] !== value)
+        .map(([field, value]) => `${field}: ${value}`)
+      if (changes.length) {
+        await recordAdminAction("Updated voter", `${voter.name} (${voter.voterId}); ${changes.join(", ")}`, tx)
+      }
       return NextResponse.json({ success: true })
     })
   } catch (error) {
@@ -139,7 +147,8 @@ export async function DELETE(request: NextRequest) {
       const [ballot] = await tx.select().from(schema.ballots).where(eq(schema.ballots.voterId, voterIdInt)).limit(1)
       if (ballot) return false
       await tx.delete(schema.voterPasskeyCredentials).where(eq(schema.voterPasskeyCredentials.voterId, voterIdInt))
-      await tx.delete(schema.voters).where(eq(schema.voters.id, voterIdInt))
+      const [removed] = await tx.delete(schema.voters).where(eq(schema.voters.id, voterIdInt)).returning()
+      if (removed) await recordAdminAction("Deleted voter", `${removed.name} (${removed.voterId})`, tx)
       return true
     })
     if (!deleted) {

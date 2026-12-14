@@ -5,6 +5,15 @@ export const siteResetReceipts = pgTable("site_reset_receipts", {
   completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow(),
 })
 
+export const adminAuditLog = pgTable("admin_audit_log", {
+  id: serial("id").primaryKey(),
+  adminId: integer("admin_id").notNull(),
+  adminEmail: varchar("admin_email", { length: 255 }).notNull(),
+  action: varchar("action", { length: 80 }).notNull(),
+  target: varchar("target", { length: 500 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const registrations = pgTable("registrations", {
   id: serial("id").primaryKey(),
   registrationId: varchar("registration_id", { length: 255 }).notNull().unique(),

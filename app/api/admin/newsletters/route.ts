@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/admin-access"
 import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
+import { recordAdminAction } from "@/lib/audit"
 import { desc, eq } from "drizzle-orm"
 
 export async function GET() {
@@ -45,6 +46,7 @@ export async function DELETE(request: NextRequest) {
 
     await db.delete(schema.newsletters)
       .where(eq(schema.newsletters.id, parseInt(id)))
+    await recordAdminAction("Removed newsletter subscriber", `Subscriber ${parseInt(id)}`)
 
     return NextResponse.json({
       success: true,

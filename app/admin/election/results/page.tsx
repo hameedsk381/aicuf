@@ -2,11 +2,21 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, FileCheck2, RefreshCw, UsersRound, Vote } from "lucide-react"
+import { ArrowRight, Download, FileCheck2, RefreshCw, UsersRound, Vote } from "lucide-react"
 import { AdminDialog, AdminEmpty, AdminLoading, AdminNotice, AdminPage, AdminStatus } from "@/components/admin/admin-ui"
-import { adminRequest } from "@/components/admin/admin-data"
+import { adminRequest, downloadAdminCsv } from "@/components/admin/admin-data"
 
-type Election = { id: number; name: string; status: "draft" | "open" | "closed" }
+const scheduleFields = [
+  ["nominationsStartAt", "Nominations open"], ["nominationsEndAt", "Nominations close"],
+  ["votingStartAt", "Voting opens"], ["votingEndAt", "Voting closes"],
+] as const
+type ScheduleField = typeof scheduleFields[number][0]
+type Election = { id: number; name: string; status: "draft" | "open" | "closed" } & Record<ScheduleField, string | null>
+
+const dateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })
+const showTime = (value: string | null) => value ? dateTime.format(new Date(value)) : "Not set"
+// Date inputs hold India time, whatever the administrator's own time zone is.
+const toInput = (value: string | null) => value ? new Date(Date.parse(value) + 330 * 60000).toISOString().slice(0, 16) : ""
 type Candidate = { candidateId: number; name: string; unitName: string; count: number; approved: boolean }
 type Readiness = { pendingNominations: number; eligibleVoters: number; eligibleWithoutPasskey: number; votersToVerify: number }
 type Results = { election: Election; sealed: true; ballotsCast: number } | {
@@ -27,7 +37,7 @@ const electionActions = {
   },
   close: {
     label: "Close voting",
-    description: "Voting will end immediately. This election’s tally will be final.",
+    description: "This finalizes the election. The tally cannot change afterwards.",
     feedback: "Voting is closed and the tally is final.",
   },
   "finalize-unopposed": {
@@ -61,6 +71,8 @@ export default function AdminElectionResultsPage() {
   const [revision, setRevision] = useState(0)
   const [reportRevision, setReportRevision] = useState(0)
   const current = elections[0]
+  const [schedule, setSchedule] = useState<Record<ScheduleField, string>>()
+  const votingEndsLater = Boolean(current?.votingEndAt && Date.now() < Date.parse(current.votingEndAt))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,6 +101,45 @@ export default function AdminElectionResultsPage() {
     setReportError("")
     setReportLoading(true)
     setReportRevision((value) => value + 1)
+  }
+
+  // Unopposed candidates are elected. Otherwise the most votes wins, and equal top counts are a tie.
+  function outcome(position: string, candidate: Candidate) {
+    if (!report || report.sealed || !candidate.approved) return ""
+    if (report.unopposedPositions.includes(position)) return "Elected unopposed"
+    const counts = report.results[position].filter(({ approved }) => approved).map(({ count }) => count)
+    const top = Math.max(...counts)
+    if (!top || candidate.count !== top) return ""
+    return counts.filter((count) => count === top).length > 1 ? "Tie" : "Winner"
+  }
+
+  function exportResults() {
+    if (!report || report.sealed) return
+    downloadAdminCsv("election-results", ["Election", "Position", "Candidate", "Unit", "Votes", "Outcome"],
+      Object.entries(report.results).flatMap(([position, candidates]) => candidates.map((candidate) =>
+        [report.election.name, position, candidate.name, candidate.unitName, candidate.count, outcome(position, candidate)])))
+  }
+
+  async function saveSchedule() {
+    if (!schedule || !current) return
+    setPending(true)
+    setError("")
+    setFeedback("")
+    try {
+      const times = Object.fromEntries(scheduleFields.map(([field]) => [field, `${schedule[field]}:00+05:30`]))
+      const data = await adminRequest<{ election: Election }>("/api/admin/election", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "schedule", electionId: current.id, ...times }),
+      })
+      setElections((previous) => previous.map((election) => election.id === data.election.id ? data.election : election))
+      setSchedule(undefined)
+      setFeedback("Schedule saved.")
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not save the schedule.")
+    } finally {
+      setPending(false)
+    }
   }
 
   async function changeElection(action: "create" | ElectionAction) {
@@ -137,7 +188,7 @@ export default function AdminElectionResultsPage() {
             <button className="admin-button" onClick={() => { setError(""); setRevision((value) => value + 1); setConfirm("open") }}>Open voting <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
             <button className="admin-button-secondary" onClick={() => { setError(""); setConfirm("finalize-unopposed") }}>Finalize unopposed slate</button>
           </>}
-          {current.status === "open" && <button className="admin-button" onClick={() => { setError(""); setConfirm("close") }}>Close voting</button>}
+          {current.status === "open" && <button className="admin-button" disabled={votingEndsLater} onClick={() => { setError(""); setConfirm("close") }}>Close voting</button>}
         </div>
       </div>
       <ol aria-label="Election stages" className="grid gap-2 p-5 sm:grid-cols-3 sm:gap-3 sm:p-6">
@@ -147,6 +198,34 @@ export default function AdminElectionResultsPage() {
           {current.status === status && <span className="h-2 w-2 shrink-0 rounded-full bg-[#782642]" aria-hidden="true" />}
         </li>)}
       </ol>
+      <div className="space-y-3 border-t border-stone-200 px-5 py-4 text-sm sm:px-6">
+        {schedule ? <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); saveSchedule() }}>
+          <p className="text-xs text-stone-600">All times are India time (IST).</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {scheduleFields.map(([field, label]) => <label key={field} className="grid gap-1.5 font-medium">{label}
+              <input type="datetime-local" required className="admin-field w-full" value={schedule[field]}
+                onChange={(event) => setSchedule({ ...schedule, [field]: event.target.value })} />
+            </label>)}
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="admin-button" disabled={pending}>{pending ? "Saving…" : "Save schedule"}</button>
+            <button type="button" className="admin-button-secondary" disabled={pending} onClick={() => { setError(""); setSchedule(undefined) }}>Cancel</button>
+          </div>
+        </form> : <>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {scheduleFields.map(([field, label]) => <div key={field}><dt className="text-xs text-stone-600">{label}</dt>
+              <dd className="mt-1 font-semibold">{showTime(current[field])}</dd></div>)}
+          </dl>
+          {current.status === "draft" && <button className="font-semibold text-[#782642] hover:underline" onClick={() => {
+            setError("")
+            setSchedule({
+              nominationsStartAt: toInput(current.nominationsStartAt), nominationsEndAt: toInput(current.nominationsEndAt),
+              votingStartAt: toInput(current.votingStartAt), votingEndAt: toInput(current.votingEndAt),
+            })
+          }}>Edit schedule</button>}
+          {current.status === "open" && votingEndsLater && <p className="text-stone-600">You can close this election after voting ends.</p>}
+        </>}
+      </div>
       {current.status !== "closed" && readiness && <dl className="grid grid-cols-2 gap-3 border-t border-stone-200 px-5 py-4 text-sm sm:grid-cols-4 sm:px-6">
         {[
           ["Eligible voters", readiness.eligibleVoters],
@@ -179,6 +258,9 @@ export default function AdminElectionResultsPage() {
             {elections.map(({ id, name, status }) => <option key={id} value={id}>{name} ({status})</option>)}
           </select>
         </label>
+        {report && !report.sealed && report.election.id === selected && <button className="admin-button-secondary" onClick={exportResults}>
+          <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
+        </button>}
         <button className="admin-button-secondary" onClick={refreshResults} disabled={reportLoading}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" /> Refresh results
         </button>
@@ -216,7 +298,8 @@ export default function AdminElectionResultsPage() {
                   <li key={candidate.candidateId} className="space-y-2 px-5 py-3">
                     <div className="flex justify-between gap-3">
                       <div className="min-w-0"><p className="break-words text-sm font-semibold">{candidate.name}{!candidate.approved && " (historical)"}</p>
-                        <p className="text-xs text-stone-600">{candidate.unitName}</p></div>
+                        <p className="text-xs text-stone-600">{candidate.unitName}</p>
+                        {outcome(position, candidate) && <p className="mt-1 text-xs font-semibold text-[#782642]">{outcome(position, candidate)}</p>}</div>
                       <p className="shrink-0 text-sm font-semibold tabular-nums">{candidate.count} <span className="font-normal text-stone-600">{candidate.count === 1 ? "vote" : "votes"}</span></p>
                     </div>
                     {!report.unopposedPositions.includes(position) && <div className="h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">

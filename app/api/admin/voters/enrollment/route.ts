@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 import { db, schema } from "@/lib/db"
 import { redis } from "@/lib/redis"
+import { recordAdminAction } from "@/lib/audit"
 
 const enrollmentInput = z.object({ id: z.number().int().positive(), recover: z.boolean().default(false) })
 
@@ -31,6 +32,8 @@ export async function POST(request: NextRequest) {
       if (!await redis.set(`voter_enrollment:${token}`, JSON.stringify({ id: voter.id, version }), "EX", 86400)) {
         throw new Error("Could not issue voter enrollment link")
       }
+      await recordAdminAction(recover ? "Reset passkeys and created setup link" : "Created passkey setup link",
+        `${voter.name} (${voter.voterId})`, tx)
       return NextResponse.json({ token })
     })
   } catch (error) {

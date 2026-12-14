@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       await tx.execute(sql`truncate table
         ${schema.ballots}, ${schema.votes}, ${schema.nominations}, ${schema.elections},
         ${schema.voterPasskeyCredentials}, ${schema.voters}, ${schema.passkeyCredentials},
-        ${schema.registrations}, ${schema.contacts}, ${schema.newsletters}, ${schema.siteContent}`)
+        ${schema.registrations}, ${schema.contacts}, ${schema.newsletters}, ${schema.siteContent}, ${schema.adminAuditLog}`)
 
       for await (const upload of storage.listIncompleteUploads(BUCKET_NAME, "", true)) {
         await storage.removeIncompleteUpload(BUCKET_NAME, upload.key)

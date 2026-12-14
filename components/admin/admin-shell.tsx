@@ -6,7 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowUpRight, FileCheck2, LayoutDashboard, LogOut, Mail, Menu, Newspaper, UserRoundPlus,
-  UsersRound, Vote, X, Inbox,
+  UsersRound, Vote, X, Inbox, History,
 } from "lucide-react"
 
 const groups = [
@@ -14,6 +14,7 @@ const groups = [
     { title: "Overview", href: "/admin/dashboard", icon: LayoutDashboard },
     { title: "Registrations", href: "/admin/registrations", icon: UserRoundPlus },
     { title: "Messages", href: "/admin/contacts", icon: Inbox },
+    { title: "Activity log", href: "/admin/activity", icon: History },
   ] },
   { label: "Election", links: [
     { title: "Elections & results", href: "/admin/election/results", icon: Vote },
