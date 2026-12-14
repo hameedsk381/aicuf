@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic'
 export default async function NominationPage() {
   const election = await getCurrentElection()
   const open = nominationsAreOpen(election)
-  const schedule = describeElectionWindow(election?.nominationsStartAt, election?.nominationsEndAt)
+  const nominationWindow = describeElectionWindow(election?.nominationsStartAt, election?.nominationsEndAt)
+  const votingWindow = describeElectionWindow(election?.votingStartAt, election?.votingEndAt)
   return (
     <div className="flex flex-col min-h-screen bg-white">
       <Header />
@@ -26,7 +27,12 @@ export default async function NominationPage() {
 
         <section className="w-full site-section bg-white">
           <div className="site-container max-w-4xl mx-auto">
-            {schedule && <p className="mb-6 text-center text-muted-foreground">Nomination window · {schedule}</p>}
+            {(nominationWindow || votingWindow) && (
+              <div className="mb-6 space-y-3 rounded border border-primary/20 bg-blue-50 p-6 text-sm text-primary">
+                {nominationWindow && <p><strong>Nomination window</strong> · {nominationWindow}</p>}
+                {votingWindow && <p><strong>Online voting</strong> · {votingWindow}</p>}
+              </div>
+            )}
             {open ? <NominationForm /> : <p className="text-center text-muted-foreground">Nominations are currently closed.</p>}
           </div>
         </section>

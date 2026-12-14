@@ -132,15 +132,6 @@ export default function NominationForm() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-blue-50 border border-primary/20 rounded p-6 space-y-3">
-        <p className="text-sm font-medium text-primary">
-          ⏰ The last date of nomination form submission is <strong>18-11-25</strong>.
-        </p>
-        <p className="text-sm font-medium text-primary">
-          📅 The Online Election will be held on <strong>22-11-25</strong>.
-        </p>
-      </div>
-
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="grid gap-2">
           <label htmlFor="name" className="text-sm font-light leading-none">
