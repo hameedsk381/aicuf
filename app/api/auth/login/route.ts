@@ -1,9 +1,7 @@
 import { checkRateLimit } from "@/lib/rate-limit"
 import { jwtSecret } from "@/lib/session"
 import { NextResponse } from "next/server"
-import { db } from "@/lib/db"
-import { registrations } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { findRegistrationByEmail } from "@/lib/find-registration"
 import bcrypt from "bcryptjs"
 import { SignJWT } from "jose/jwt/sign"
 
@@ -22,9 +20,7 @@ export async function POST(req: Request) {
     }
 
     // Find user by email
-    const user = await db.query.registrations.findFirst({
-      where: eq(registrations.emailId, email),
-    })
+    const user = await findRegistrationByEmail(email)
 
     if (!user) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 })

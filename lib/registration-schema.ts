@@ -62,7 +62,7 @@ export const registrationSchema = z.object({
   }),
 
   // Additional message
-  additionalMessage: z.string().trim().max(4000).trim().max(2).optional(),
+  additionalMessage: z.string().trim().max(4000).optional(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],

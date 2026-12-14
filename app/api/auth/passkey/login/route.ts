@@ -1,7 +1,8 @@
 import { jwtSecret } from "@/lib/session"
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { registrations, passkeyCredentials } from '@/lib/db/schema';
+import { passkeyCredentials } from '@/lib/db/schema';
+import { findRegistrationByEmail } from '@/lib/find-registration';
 import { and, eq, inArray } from 'drizzle-orm';
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { redis } from '@/lib/redis';
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
 
         // Step 1: generate authentication options
         if (step === 'options') {
-            const user = await db.query.registrations.findFirst({ where: eq(registrations.emailId, email) });
+            const user = await findRegistrationByEmail(email);
             if (!user) {
                 return NextResponse.json({ error: 'User not found' }, { status: 404 });
             }
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
                 return NextResponse.json({ error: 'Challenge expired or not found' }, { status: 400 });
             }
 
-            const user = await db.query.registrations.findFirst({ where: eq(registrations.emailId, email) });
+            const user = await findRegistrationByEmail(email);
             if (!user) {
                 return NextResponse.json({ error: 'User not found' }, { status: 404 });
             }
@@ -113,7 +114,7 @@ export async function POST(req: Request) {
             const { SignJWT } = await import('jose/jwt/sign');
             const token = await new SignJWT({
                 id: storedCred[0].userId,
-                email,
+                email: user.emailId,
             })
                 .setProtectedHeader({ alg: 'HS256' })
                 .setExpirationTime('24h')

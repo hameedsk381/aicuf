@@ -48,6 +48,15 @@ const registrations = await (await request("/api/admin/registrations", { cookie:
 assert.ok(registrations.data.length)
 assert.ok(registrations.data.every((record) => !Object.hasOwn(record, "password")))
 
+const password = "smoke-member-password"
+await request("/api/register", { body: {
+  applicationType: "membership", name: "Smoke Member", gender: "male", registrationNo: "SMOKE-1", course: "Test",
+  age: "20", mobileNo: "9999999997", whatsappNo: "9999999997", emailId: "Smoke.Member@example.test",
+  password, confirmPassword: password, religion: "other", address: "1 Smoke Test Street",
+  declaration: true, additionalMessage: "A message longer than two characters",
+} })
+await request("/api/auth/login", { body: { email: "SMOKE.MEMBER@example.test", password } })
+
 const form = new FormData()
 form.set("name", "Smoke Candidate")
 form.set("unitName", "Smoke Unit")
@@ -123,7 +132,7 @@ const votes = await Promise.all([1, 2].map(() => fetch(`${base}/api/vote/cast`, 
 })))
 assert.deepEqual(votes.map(({ status }) => status).sort(), [200, 409])
 assert.equal(query(`SELECT count(*) FROM ballots WHERE voter_id = ${id}`), "1")
-assert.equal(query(`SELECT count(*) FROM votes WHERE voter_id = ${id}`), "1")
+assert.equal(query(`SELECT count(*) FROM votes WHERE election_id = ${electionId}`), "1")
 
 const result = await (await request("/api/admin/election/results", { cookie: admin })).json()
 assert.deepEqual(result.results.President.map(({ count }) => count).sort(), [0, 1])
