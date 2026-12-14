@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db"
 import { desc, eq } from "drizzle-orm"
 import { z } from "zod"
 import { normalizeVoterId } from "@/lib/webauthn-utils"
+import { getCurrentElection } from "@/lib/election"
 import { randomUUID } from "node:crypto"
 
 export async function GET() {
@@ -12,7 +13,14 @@ export async function GET() {
 
   try {
     const voters = await db.select().from(schema.voters).orderBy(desc(schema.voters.createdAt))
-    return NextResponse.json({ success: true, data: voters, count: voters.length })
+    const credentials = await db.select({ id: schema.voterPasskeyCredentials.voterId }).from(schema.voterPasskeyCredentials)
+    const election = await getCurrentElection()
+    const ballots = election ? await db.select({ id: schema.ballots.voterId }).from(schema.ballots)
+      .where(eq(schema.ballots.electionId, election.id)) : []
+    const withPasskey = new Set(credentials.map(({ id }) => id))
+    const voted = new Set(ballots.map(({ id }) => id))
+    const data = voters.map((voter) => ({ ...voter, hasPasskey: withPasskey.has(voter.id), hasVoted: voted.has(voter.id) }))
+    return NextResponse.json({ success: true, data, count: data.length })
   } catch (error) {
     console.error("Admin request failed", error)
     return NextResponse.json(

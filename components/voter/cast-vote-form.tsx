@@ -7,6 +7,7 @@ import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/brow
 
 export default function CastVoteForm() {
   const [voterId, setVoterId] = useState("")
+  const [signedInVoterId, setSignedInVoterId] = useState("")
   const [step, setStep] = useState<"id" | "vote" | "done">("id")
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -57,6 +58,7 @@ export default function CastVoteForm() {
       const verifyData = await verifyRes.json()
       if (!verifyRes.ok) throw new Error(verifyData.error || "Passkey authentication failed")
 
+      setSignedInVoterId(verifyData.voterId)
       setElectionId(optionsData.electionId)
       setElectionName(optionsData.electionName)
       setPositions(positionsLoaded)
@@ -81,7 +83,7 @@ export default function CastVoteForm() {
       const res = await fetch("/api/vote/cast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ electionId, voterId: voterId.trim().toUpperCase(), selections: Object.entries(selections).filter(([, nominationId]) => nominationId !== null).map(([position, nominationId]) => ({ position, nominationId })) }),
+        body: JSON.stringify({ electionId, voterId: signedInVoterId, selections: Object.entries(selections).filter(([, nominationId]) => nominationId !== null).map(([position, nominationId]) => ({ position, nominationId })) }),
         credentials: "include",
       })
       const data = await res.json()
@@ -146,10 +148,10 @@ export default function CastVoteForm() {
       {step === "id" && (
         <>
           <div className="grid gap-2">
-            <label htmlFor="voterId" className="text-sm font-light">Voter ID</label>
-            <Input id="voterId" value={voterId} onChange={(e) => setVoterId(e.target.value)} placeholder="Enter your Voter ID" />
+            <label htmlFor="voterId" className="text-sm font-light">Voter ID or roll ID</label>
+            <Input id="voterId" value={voterId} onChange={(e) => setVoterId(e.target.value)} placeholder="Enter your voter ID or roll ID" />
             <p className="text-xs text-muted-foreground">
-              Use the same Voter ID you registered with. Each passkey is linked to a specific Voter ID.
+              Enter your electoral-roll ID, or the voter ID you received when you registered.
             </p>
           </div>
           <Button onClick={startAuth} disabled={!voterId || isLoading} className="rounded-none bg-maroon hover:bg-maroon/90 text-white">

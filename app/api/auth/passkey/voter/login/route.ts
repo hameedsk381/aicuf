@@ -23,11 +23,13 @@ export async function POST(request: NextRequest) {
     const ip = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || request.headers.get("x-real-ip") || "unknown"
     const rate = await checkRateLimit(`voter-login:${ip}:${step}`, { interval: 60000, maxRequests: 120 })
     if (!rate.success) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429 })
-    const voterId = normalizeVoterId(input)
-    if (!voterId || voterId.length > 255) {
-      return NextResponse.json({ error: "Valid voter ID required" }, { status: 400 })
+    // Voters may type their voter ID or their verified electoral-roll ID.
+    const identifier = normalizeVoterId(input)
+    if (!identifier || identifier.length > 255) {
+      return NextResponse.json({ error: "Valid voter ID or roll ID required" }, { status: 400 })
     }
-    const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, voterId) })
+    const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, identifier) })
+      ?? await db.query.voters.findFirst({ where: eq(schema.voters.rollId, identifier) })
     if (!voter || voter.status !== "approved" || !voter.rollId) {
       return NextResponse.json({ error: "Voter is not approved to vote" }, { status: 403 })
     }
@@ -106,11 +108,11 @@ export async function POST(request: NextRequest) {
     })
     if (!updated) return NextResponse.json({ error: "Passkey changed. Sign in again." }, { status: 401 })
 
-    const token = await new SignJWT({ id: voter.id, voterId, version: voter.sessionVersion })
+    const token = await new SignJWT({ id: voter.id, voterId: voter.voterId, version: voter.sessionVersion })
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("24h")
       .sign(jwtSecret())
-    const response = NextResponse.json({ success: true })
+    const response = NextResponse.json({ success: true, voterId: voter.voterId })
     response.cookies.set("voterToken", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

@@ -20,6 +20,37 @@ interface Registration {
   address: string
   registrationId: string
   createdAt: string
+  instagramId: string | null
+  skills: string | null
+  otherSkills: string | null
+  eventExperience: string | null
+  leadershipPosition: string | null
+  justSocietyDefinition: string | null
+  communicationExample: string | null
+  aicufVision: string | null
+  additionalMessage: string | null
+}
+
+// Optional answers, shown when the applicant filled them in and always included in the export.
+const answers: [string, (record: Registration) => string][] = [
+  ["Instagram", (r) => r.instagramId ?? ""],
+  ["Skills", (r) => skillList(r.skills)],
+  ["Other skills", (r) => r.otherSkills ?? ""],
+  ["Event experience", (r) => r.eventExperience ?? ""],
+  ["Leadership position", (r) => r.leadershipPosition ?? ""],
+  ["What is a just society?", (r) => r.justSocietyDefinition ?? ""],
+  ["Communication example", (r) => r.communicationExample ?? ""],
+  ["Vision for AICUF", (r) => r.aicufVision ?? ""],
+  ["Message", (r) => r.additionalMessage ?? ""],
+]
+
+function skillList(stored: string | null) {
+  try {
+    const skills: unknown = JSON.parse(stored || "[]")
+    return Array.isArray(skills) ? skills.join(", ") : String(skills)
+  } catch {
+    return stored ?? ""
+  }
 }
 
 export default function RegistrationsPage() {
@@ -61,9 +92,9 @@ export default function RegistrationsPage() {
   }
 
   function exportRecords() {
-    downloadAdminCsv("registrations", ["Registration ID", "Name", "Email", "Mobile", "WhatsApp", "Type", "Gender", "Age", "Course", "Reg No", "Religion", "Address", "Date"],
+    downloadAdminCsv("registrations", ["Registration ID", "Name", "Email", "Mobile", "WhatsApp", "Type", "Gender", "Age", "Course", "Reg No", "Religion", "Address", "Date", ...answers.map(([label]) => label)],
       records.map((r) => [r.registrationId, r.name, r.emailId, r.mobileNo, r.whatsappNo, r.applicationType,
-        r.gender, r.age, r.course, r.registrationNo, r.religion, r.address, adminDate(r.createdAt)]))
+        r.gender, r.age, r.course, r.registrationNo, r.religion, r.address, adminDate(r.createdAt), ...answers.map(([, read]) => read(r))]))
   }
 
   return <AdminPage title="Registrations" description="Find and review membership and leadership applications."
@@ -106,6 +137,7 @@ export default function RegistrationsPage() {
               ["Email", selected.emailId], ["Mobile", selected.mobileNo], ["WhatsApp", selected.whatsappNo],
               ["Course", selected.course], ["Registration number", selected.registrationNo], ["Age", selected.age],
               ["Gender", selected.gender], ["Religion", selected.religion], ["Address", selected.address],
+              ...answers.map(([label, read]) => [label, read(selected)]).filter(([, value]) => value),
             ].map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-stone-600">{label}</dt>
               <dd className="mt-1 whitespace-pre-wrap">{value || "—"}</dd></div>)}
           </dl>

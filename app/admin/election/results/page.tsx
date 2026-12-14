@@ -8,9 +8,11 @@ import { adminRequest } from "@/components/admin/admin-data"
 
 type Election = { id: number; name: string; status: "draft" | "open" | "closed" }
 type Candidate = { candidateId: number; name: string; unitName: string; count: number; approved: boolean }
-type Results = { election: Election; sealed: true } | {
+type Readiness = { pendingNominations: number; eligibleVoters: number; eligibleWithoutPasskey: number; votersToVerify: number }
+type Results = { election: Election; sealed: true; ballotsCast: number } | {
   election: Election
   sealed: false
+  ballotsCast: number
   results: Record<string, Candidate[]>
   unopposedPositions: string[]
   unresolvedSelections: number
@@ -47,6 +49,7 @@ export default function AdminElectionResultsPage() {
   const [elections, setElections] = useState<Election[]>([])
   const [selected, setSelected] = useState<number>()
   const [report, setReport] = useState<Results>()
+  const [readiness, setReadiness] = useState<Readiness | null>(null)
   const [name, setName] = useState("")
   const [loading, setLoading] = useState(true)
   const [reportLoading, setReportLoading] = useState(true)
@@ -61,8 +64,12 @@ export default function AdminElectionResultsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    adminRequest<{ elections: Election[] }>("/api/admin/election", { signal: controller.signal })
-      .then(({ elections }) => { setElections(elections); setSelected(elections[0]?.id) })
+    adminRequest<{ elections: Election[]; readiness: Readiness | null }>("/api/admin/election", { signal: controller.signal })
+      .then(({ elections, readiness }) => {
+        setElections(elections)
+        setReadiness(readiness)
+        setSelected((previous) => previous ?? elections[0]?.id)
+      })
       .catch((error: Error) => { if (!controller.signal.aborted) setError(error.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
@@ -98,6 +105,7 @@ export default function AdminElectionResultsPage() {
       setReportError("")
       setElections((previous) => [data.election, ...previous.filter(({ id }) => id !== data.election.id)])
       setSelected(data.election.id)
+      setRevision((value) => value + 1)
       setName("")
       setConfirm(undefined)
       setFeedback(action === "create" ? "Draft election created." : electionActions[action].feedback)
@@ -126,7 +134,7 @@ export default function AdminElectionResultsPage() {
           {current.status === "draft" && <>
             <Link className="admin-button-secondary" href="/admin/nominations"><FileCheck2 className="h-4 w-4" aria-hidden="true" /> Nominations</Link>
             <Link className="admin-button-secondary" href="/admin/voters"><UsersRound className="h-4 w-4" aria-hidden="true" /> Voter roll</Link>
-            <button className="admin-button" onClick={() => { setError(""); setConfirm("open") }}>Open voting <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+            <button className="admin-button" onClick={() => { setError(""); setRevision((value) => value + 1); setConfirm("open") }}>Open voting <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
             <button className="admin-button-secondary" onClick={() => { setError(""); setConfirm("finalize-unopposed") }}>Finalize unopposed slate</button>
           </>}
           {current.status === "open" && <button className="admin-button" onClick={() => { setError(""); setConfirm("close") }}>Close voting</button>}
@@ -139,6 +147,15 @@ export default function AdminElectionResultsPage() {
           {current.status === status && <span className="h-2 w-2 shrink-0 rounded-full bg-[#782642]" aria-hidden="true" />}
         </li>)}
       </ol>
+      {current.status !== "closed" && readiness && <dl className="grid grid-cols-2 gap-3 border-t border-stone-200 px-5 py-4 text-sm sm:grid-cols-4 sm:px-6">
+        {[
+          ["Eligible voters", readiness.eligibleVoters],
+          ["Eligible without passkey", readiness.eligibleWithoutPasskey],
+          ["Voters to verify", readiness.votersToVerify],
+          ["Nominations to review", readiness.pendingNominations],
+        ].map(([label, value]) => <div key={label}><dt className="text-xs text-stone-600">{label}</dt>
+          <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd></div>)}
+      </dl>}
       {current.status === "closed" && <form className="flex flex-wrap items-end gap-3 border-t border-stone-200 px-5 py-4 sm:px-6" onSubmit={(event) => {
         event.preventDefault()
         changeElection("create")
@@ -167,6 +184,9 @@ export default function AdminElectionResultsPage() {
         </button>
       </div>
       {reportError && <AdminNotice error>{reportError}</AdminNotice>}
+      {!reportLoading && report && report.election.id === selected && <p className="text-sm text-stone-700">
+        Ballots cast: <span className="font-semibold tabular-nums">{report.ballotsCast}</span>
+      </p>}
       {reportLoading && <div className="admin-card"><AdminLoading label="Loading results…" /></div>}
       {!reportLoading && report?.sealed && report.election.id === selected && <div className="admin-card">
         <AdminEmpty title="Results are available after the election closes" />
@@ -216,6 +236,13 @@ export default function AdminElectionResultsPage() {
       busy={pending} onClose={() => { setConfirm(undefined); setError("") }}>
       <div className="space-y-4">
         <p className="text-sm leading-6 text-stone-700">{electionActions[confirm].description}</p>
+        {confirm === "open" && readiness && <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          {!readiness.eligibleVoters && <li>No voter is eligible yet.</li>}
+          {readiness.eligibleWithoutPasskey > 0 && <li>Eligible voters without a passkey, who cannot vote: {readiness.eligibleWithoutPasskey}</li>}
+          {readiness.votersToVerify > 0 && <li>Voters still to verify: {readiness.votersToVerify}</li>}
+          {readiness.pendingNominations > 0 && <li>Unreviewed nominations, which will be left off the ballot: {readiness.pendingNominations}</li>}
+          <li>Eligible voters: {readiness.eligibleVoters}</li>
+        </ul>}
         {error && <AdminNotice error>{error}</AdminNotice>}
         <div className="flex justify-end gap-2">
           <button className="admin-button-secondary" disabled={pending} onClick={() => { setConfirm(undefined); setError("") }}>Cancel</button>

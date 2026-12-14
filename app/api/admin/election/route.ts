@@ -11,7 +11,24 @@ export async function GET() {
   if (denied) return denied
 
   const elections = await db.select().from(schema.elections).orderBy(desc(schema.elections.id))
-  return NextResponse.json({ elections })
+  return NextResponse.json({ elections, readiness: elections[0] ? await readiness(elections[0].id) : null })
+}
+
+// What an admin should check before opening voting. These are warnings and do not block it.
+async function readiness(electionId: number) {
+  const nominations = await db.select({ status: schema.nominations.status }).from(schema.nominations)
+    .where(eq(schema.nominations.electionId, electionId))
+  const voters = await db.select({ id: schema.voters.id, status: schema.voters.status, rollId: schema.voters.rollId })
+    .from(schema.voters)
+  const credentials = await db.select({ id: schema.voterPasskeyCredentials.voterId }).from(schema.voterPasskeyCredentials)
+  const withPasskey = new Set(credentials.map(({ id }) => id))
+  const eligible = voters.filter(({ status, rollId }) => status === "approved" && rollId)
+  return {
+    pendingNominations: nominations.filter(({ status }) => status === "pending").length,
+    eligibleVoters: eligible.length,
+    eligibleWithoutPasskey: eligible.filter(({ id }) => !withPasskey.has(id)).length,
+    votersToVerify: voters.filter(({ status, rollId }) => status === "pending" || (status === "approved" && !rollId)).length,
+  }
 }
 
 const input = z.discriminatedUnion("action", [

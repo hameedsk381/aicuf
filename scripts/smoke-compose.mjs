@@ -115,6 +115,10 @@ await updateVoter({ id, status: "approved" }, 409)
 await updateVoter({ id, status: "approved", rollId: "ROLL-TEST" })
 await updateVoter({ id: secondId, status: "approved", rollId: "roll-test" }, 409)
 
+const readiness = async () => (await (await request("/api/admin/election", { cookie: admin })).json()).readiness
+assert.equal((await readiness()).eligibleVoters, 1)
+assert.equal((await readiness()).eligibleWithoutPasskey, 1)
+
 const voter = await fixtureToken({ id, voterId, version: 0 }, "voterToken")
 const ballot = { electionId, voterId, selections: [{ position: "President", nominationId: candidate.id }] }
 await request("/api/vote/cast", { cookie: voter, body: ballot, status: 409 })
@@ -134,12 +138,18 @@ assert.deepEqual(votes.map(({ status }) => status).sort(), [200, 409])
 assert.equal(query(`SELECT count(*) FROM ballots WHERE voter_id = ${id}`), "1")
 assert.equal(query(`SELECT count(*) FROM votes WHERE election_id = ${electionId}`), "1")
 
-const result = await (await request("/api/admin/election/results", { cookie: admin })).json()
-assert.deepEqual(result.results.President.map(({ count }) => count).sort(), [0, 1])
-assert.deepEqual(result.unopposedPositions, ["Treasurer"])
+const sealed = await (await request("/api/admin/election/results", { cookie: admin })).json()
+assert.equal(sealed.sealed, true)
+assert.ok(!Object.hasOwn(sealed, "results"))
+assert.equal(sealed.ballotsCast, 1)
 query(`INSERT INTO voter_passkey_credentials (voter_id, credential_id, public_key)
        VALUES (${id}, 'Y3JlZGVudGlhbA', 'dGVzdA==')`)
 const passkeyPath = "/api/auth/passkey/voter/login"
+assert.equal((await readiness()).eligibleWithoutPasskey, 0)
+const roll = await (await request("/api/admin/voters", { cookie: admin })).json()
+const listed = roll.data.find((record) => record.id === id)
+assert.deepEqual([listed.hasPasskey, listed.hasVoted], [true, true])
+await request(passkeyPath, { body: { voterId: "roll-test", step: "options" } })
 const firstAttempt = await request(passkeyPath, { body: { voterId, step: "options" } })
 const secondAttempt = await request(passkeyPath, { body: { voterId, step: "options" } })
 const { attemptId } = await firstAttempt.json()
@@ -161,6 +171,9 @@ await request("/api/auth/passkey/voter/enrollment", { body: { token: recovery.to
 
 await electionAction("close")
 await request("/api/election/options", { status: 409 })
+const result = await (await request("/api/admin/election/results", { cookie: admin })).json()
+assert.deepEqual(result.results.President.map(({ count }) => count).sort(), [0, 1])
+assert.deepEqual(result.unopposedPositions, ["Treasurer"])
 await electionAction("create", { name: "Next smoke election" }, 201)
 const archived = await (await request(`/api/admin/election/results?electionId=${electionId}`, { cookie: admin })).json()
 assert.equal(archived.election.status, "closed")

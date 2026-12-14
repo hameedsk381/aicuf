@@ -6,11 +6,12 @@ import type { voters as voterTable } from "@/lib/db/schema"
 import { AdminDialog, AdminEmpty, AdminFilter, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
 import { adminRequest, useAdminData } from "@/components/admin/admin-data"
 
-type Voter = typeof voterTable.$inferSelect
+type Voter = typeof voterTable.$inferSelect & { hasPasskey: boolean; hasVoted: boolean }
 type Draft = Pick<Voter, "name" | "designation" | "unitName" | "mobileNo" | "status"> & { rollId: string }
 type Mode = "edit" | "remove" | "reset"
 const filters: [string, string][] = [
   ["all", "All voters"], ["verification", "Needs verification"], ["approved", "Approved"], ["rejected", "Rejected"],
+  ["no-passkey", "Approved, no passkey"], ["not-voted", "Approved, not voted"],
 ]
 const fields: { name: keyof Omit<Draft, "status">; label: string; required?: boolean }[] = [
   { name: "name", label: "Full name", required: true },
@@ -37,7 +38,9 @@ export default function AdminVotersPage() {
   const needle = query.trim().toLowerCase()
   const visible = voters.filter((v) => (
     filter === "all" || (filter === "verification" && needsVerification(v)) ||
-    (v.status === filter && !needsVerification(v))
+    (v.status === filter && !needsVerification(v)) ||
+    (v.status === "approved" && !needsVerification(v) &&
+      ((filter === "no-passkey" && !v.hasPasskey) || (filter === "not-voted" && !v.hasVoted)))
   ) && [v.name, v.unitName, v.mobileNo, v.voterId, v.rollId].some((value) => value?.toLowerCase().includes(needle)))
 
   function select(voter: Voter) {
@@ -97,6 +100,8 @@ export default function AdminVotersPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: selected.id, recover }),
       })
+      if (recover) setData((previous) => previous && ({ ...previous, data: previous.data.map((record) =>
+        record.id === selected.id ? { ...record, hasPasskey: false } : record) }))
       setInvite(new URL(`/voter/setup#${result.token}`, window.location.origin).href)
       setMode("edit")
       setFeedback(recover ? "Passkeys revoked. Share the new setup link directly with the voter." : "Setup link created.")
@@ -146,11 +151,13 @@ export default function AdminVotersPage() {
         <AdminNotice error>{error} <button className="font-semibold underline" onClick={reload}>Try again</button></AdminNotice>
       </div> : visible.length ? <div className="overflow-x-auto">
         <table className="admin-table">
-          <thead><tr><th scope="col">Voter</th><th scope="col" className="hidden sm:table-cell">Verified roll ID</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Voter</th><th scope="col" className="hidden sm:table-cell">Verified roll ID</th><th scope="col">Status</th><th scope="col">Passkey</th><th scope="col" className="hidden sm:table-cell">Voted</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{visible.map((voter) => <tr key={voter.id}>
             <td className="max-w-64 break-words"><p className="font-semibold">{voter.name}</p><p className="mt-1 text-xs text-stone-600">{voter.unitName} · {voter.designation}</p></td>
             <td className="hidden max-w-48 break-words font-mono text-xs text-stone-700 sm:table-cell">{voter.rollId || "—"}</td>
             <td><AdminStatus value={needsVerification(voter) ? "pending" : voter.status} /></td>
+            <td className="text-sm text-stone-700">{voter.hasPasskey ? "Set up" : "Missing"}</td>
+            <td className="hidden text-sm text-stone-700 sm:table-cell">{voter.hasVoted ? "Yes" : "No"}</td>
             <td className="text-right"><button className="font-semibold text-[#782642] hover:underline" aria-label={`Manage ${voter.name}`} onClick={() => select(voter)}>Manage</button></td>
           </tr>)}</tbody>
         </table>
