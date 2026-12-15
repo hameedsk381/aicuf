@@ -11,6 +11,12 @@ export async function middleware(request: NextRequest) {
     })
   }
   if (!/^\/(?:admin|member|api\/(?:admin|files))(?:\/|$)/.test(path)) return NextResponse.next()
+  // These handlers validate bearer credentials and enforce the election scope themselves.
+  if (request.headers.has("authorization") && /^\/api\/admin\/(?:election(?:\/results)?|nominations)$/.test(path)) {
+    const response = NextResponse.next()
+    response.headers.set("Cache-Control", "private, no-store")
+    return response
+  }
   const session = await readSession(request.cookies.get("token")?.value)
   const isMemberSession = typeof session?.id === "number" && typeof session.email === "string"
   const isAdmin = isMemberSession && session?.role === "admin"

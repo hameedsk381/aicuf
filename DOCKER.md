@@ -14,7 +14,23 @@ Compose starts PostgreSQL, Redis for passkey challenges, and RustFS for nominati
 
 For an existing deployment, restore the PostgreSQL backup into the Compose database and copy the existing S3 objects into RustFS using the same object keys. Set `S3_BUCKET_NAME` to the target bucket name. The new Compose volumes start empty.
 
+### 2026 election API
+
+Generate a dedicated key with `openssl rand -hex 32`. Hash its exact value without a newline with `printf '%s' "$ELECTION_KEY" | openssl dgst -sha256`, set `ELECTION_API_KEY_SHA256` to the lowercase digest, and redeploy. Keep the raw key private and send it as `Authorization: Bearer <key>` over HTTPS. Clearing the digest and redeploying revokes access.
+
+| Method | Path | Action |
+| --- | --- | --- |
+| GET | `/api/admin/election` | List the 2026 election and readiness counts |
+| POST | `/api/admin/election` | Update the current 2026 election with `electionId` and `action` (`schedule`, `open`, `close`, or `finalize-unopposed`) |
+| GET | `/api/admin/election/results?electionId=ID` | Read the aggregate 2026 report, subject to the usual tally release rules |
+| GET | `/api/admin/nominations` | List nominations for the current 2026 election |
+| PATCH | `/api/admin/nominations` | Set a draft nomination's status with `{"id":123,"status":"approved"}` |
+| DELETE | `/api/admin/nominations?id=123` | Delete a draft nomination |
+
+The `schedule` action also takes `nominationsStartAt`, `nominationsEndAt`, `votingStartAt`, and `votingEndAt`, each an ISO 8601 timestamp with an offset. API writes appear in the activity log as **2026 election API key**. Use the admin session to download NOC documents.
+
 ### Full site reset
+
 
 Use this only with the site's dedicated database, Redis database, and unversioned upload bucket. A successful reset erases accounts, elections, public content, uploaded objects, and cached state. It preserves migrations, the upload bucket, and a minimal receipt to prevent key reuse. It creates no backup.
 

@@ -1,11 +1,11 @@
-import { requireAdmin } from "@/lib/admin-access"
+import { ELECTION_API_NAME, requireElectionAdmin } from "@/lib/admin-access"
 import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
 import { electionWindow, getCurrentElection } from "@/lib/election"
 import { and, count, eq, isNull } from "drizzle-orm"
 
 export async function GET(request: NextRequest) {
-  const denied = await requireAdmin()
+  const { denied, apiKey } = await requireElectionAdmin()
   if (denied) return denied
 
   try {
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     return await db.transaction(async (tx) => {
       const election = id === null ? await getCurrentElection(tx) :
         (await tx.select().from(schema.elections).where(eq(schema.elections.id, requested)).limit(1))[0]
-      if (!election) return NextResponse.json({ success: false, message: "Election not found" }, { status: 404 })
+      if (!election || (apiKey && election.name !== ELECTION_API_NAME)) return NextResponse.json({ success: false, message: "Election not found" }, { status: 404 })
       const [{ ballotsCast }] = await tx.select({ ballotsCast: count() }).from(schema.ballots)
         .where(eq(schema.ballots.electionId, election.id))
       const scheduledVotingEnded = election.status === "open" && electionWindow(election.votingStartAt, election.votingEndAt) === "ended"

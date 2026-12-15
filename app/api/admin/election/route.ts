@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
-import { requireAdmin } from "@/lib/admin-access"
+import { ELECTION_API_NAME, requireElectionAdmin } from "@/lib/admin-access"
 import { db, schema } from "@/lib/db"
 import { getCurrentElection } from "@/lib/election"
 import { ELECTION_POSITIONS } from "@/lib/election-positions"
 import { recordAdminAction } from "@/lib/audit"
 
 export async function GET() {
-  const denied = await requireAdmin()
+  const { denied, apiKey } = await requireElectionAdmin()
   if (denied) return denied
 
-  const elections = await db.select().from(schema.elections).orderBy(desc(schema.elections.id))
+  const elections = await db.select().from(schema.elections)
+    .where(apiKey ? eq(schema.elections.name, ELECTION_API_NAME) : undefined).orderBy(desc(schema.elections.id))
   return NextResponse.json({ elections, readiness: elections[0] ? await readiness(elections[0].id) : null })
 }
 
@@ -48,17 +49,19 @@ function conflict(message: string) {
 }
 
 export async function POST(request: NextRequest) {
-  const denied = await requireAdmin()
+  const { denied, apiKey } = await requireElectionAdmin()
   if (denied) return denied
 
   const parsed = input.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ message: "Invalid election action" }, { status: 400 })
   const action = parsed.data
+  if (apiKey && action.action === "create") return NextResponse.json({ message: "This key can only manage the existing 2026 election" }, { status: 403 })
 
   return db.transaction(async (tx) => {
     // Serialize lifecycle actions, including creation of the next election.
     await tx.execute(sql`select pg_advisory_xact_lock(77149201)`)
     const election = await getCurrentElection(tx, "update")
+    if (apiKey && election?.name !== ELECTION_API_NAME) return NextResponse.json({ message: "The 2026 election is not current" }, { status: 404 })
     if (action.action === "create") {
       if (election && election.status !== "closed") return conflict("Close the current election first")
       const [created] = await tx.insert(schema.elections).values({ name: action.name }).returning()
@@ -76,7 +79,7 @@ export async function POST(request: NextRequest) {
       const [scheduled] = await tx.update(schema.elections)
         .set({ nominationsStartAt, nominationsEndAt, votingStartAt, votingEndAt })
         .where(eq(schema.elections.id, election.id)).returning()
-      await recordAdminAction("Changed election schedule", `${election.name}; nominations ${nominationsStartAt.toISOString()} to ${nominationsEndAt.toISOString()}, voting ${votingStartAt.toISOString()} to ${votingEndAt.toISOString()}`, tx)
+      await recordAdminAction("Changed election schedule", `${election.name}; nominations ${nominationsStartAt.toISOString()} to ${nominationsEndAt.toISOString()}, voting ${votingStartAt.toISOString()} to ${votingEndAt.toISOString()}`, tx, apiKey)
       return NextResponse.json({ election: scheduled })
     }
 
@@ -109,7 +112,7 @@ export async function POST(request: NextRequest) {
       .set(action.action === "open" ? { status: "open", openedAt: new Date() } : { status: "closed", closedAt: new Date() })
       .where(eq(schema.elections.id, election.id)).returning()
     const labels = { open: "Opened voting", close: "Closed voting", "finalize-unopposed": "Finalized unopposed slate" }
-    await recordAdminAction(labels[action.action], election.name, tx)
+    await recordAdminAction(labels[action.action], election.name, tx, apiKey)
     return NextResponse.json({ election: updated })
   })
 }
