@@ -77,6 +77,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
+const voterRollId = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._/-]{0,99}$/)
+
 const votersPatch = z.object({
   id: z.number().int().positive(),
   name: z.string().trim().min(1).max(255).optional(),
@@ -84,7 +86,8 @@ const votersPatch = z.object({
   unitName: z.string().trim().min(1).max(255).optional(),
   mobileNo: z.string().trim().regex(/^[0-9]{10,15}$/).optional(),
   status: z.enum(["pending", "approved", "rejected"]).optional(),
-  rollId: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._/-]{0,99}$/).optional(),
+  rollId: voterRollId.optional(),
+  confirmEligibility: z.literal(true).optional(),
 })
 
 export async function PATCH(request: NextRequest) {
@@ -92,13 +95,24 @@ export async function PATCH(request: NextRequest) {
   if (denied) return denied
   const result = votersPatch.safeParse(await request.json().catch(() => null))
   if (!result.success) return NextResponse.json({ success: false, message: "Invalid voter details" }, { status: 400 })
-  const { id, ...updates } = result.data
-  if (!Object.keys(updates).length) return NextResponse.json({ success: false, message: "No fields to update" }, { status: 400 })
+  const { id, confirmEligibility, ...updates } = result.data
+  if (confirmEligibility ? Object.keys(updates).length > 0 : !Object.keys(updates).length) {
+    return NextResponse.json({ success: false, message: "Submit either a direct approval or voter details" }, { status: 400 })
+  }
 
   try {
     return await db.transaction(async (tx) => {
       const [voter] = await tx.select().from(schema.voters).where(eq(schema.voters.id, id)).for("update")
       if (!voter) return NextResponse.json({ success: false, message: "Voter not found" }, { status: 404 })
+      if (confirmEligibility) {
+        if (voter.status !== "pending" && !(voter.status === "approved" && !voter.rollId)) {
+          return NextResponse.json({ success: false, message: "This voter no longer needs verification. Refresh the voter list." }, { status: 409 })
+        }
+        const rollId = voterRollId.safeParse(voter.rollId ?? voter.voterId)
+        if (!rollId.success) return NextResponse.json({ success: false, message: "Enter a verified roll ID for this voter manually" }, { status: 409 })
+        updates.rollId = voter.rollId ?? rollId.data
+        updates.status = "approved"
+      }
       if ((updates.status ?? voter.status) === "approved" && !(updates.rollId ?? voter.rollId)) {
         return NextResponse.json({ success: false, message: "Add a verified electoral roll ID before approving this voter" }, { status: 409 })
       }
@@ -114,9 +128,9 @@ export async function PATCH(request: NextRequest) {
         .filter(([field, value]) => voter[field as keyof typeof voter] !== value)
         .map(([field, value]) => `${field}: ${value}`)
       if (changes.length) {
-        await recordAdminAction("Updated voter", `${voter.name} (${voter.voterId}); ${changes.join(", ")}`, tx)
+        await recordAdminAction(confirmEligibility ? "Verified and approved voter" : "Updated voter", `${voter.name} (${voter.voterId}); ${changes.join(", ")}`, tx)
       }
-      return NextResponse.json({ success: true })
+      return NextResponse.json({ success: true, rollId: updates.rollId ?? voter.rollId })
     })
   } catch (error) {
     const databaseError = error as { code?: string; cause?: { code?: string } }

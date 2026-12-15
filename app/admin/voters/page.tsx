@@ -8,7 +8,7 @@ import { adminRequest, useAdminData } from "@/components/admin/admin-data"
 
 type Voter = typeof voterTable.$inferSelect & { hasPasskey: boolean; hasVoted: boolean }
 type Draft = Pick<Voter, "name" | "designation" | "unitName" | "mobileNo" | "status"> & { rollId: string }
-type Mode = "edit" | "remove" | "reset"
+type Mode = "edit" | "approve" | "remove" | "reset"
 const filters: [string, string][] = [
   ["all", "All voters"], ["verification", "Needs verification"], ["approved", "Approved"], ["rejected", "Rejected"],
   ["no-passkey", "Approved, no passkey"], ["not-voted", "Approved, not voted"],
@@ -43,13 +43,13 @@ export default function AdminVotersPage() {
       ((filter === "no-passkey" && !v.hasPasskey) || (filter === "not-voted" && !v.hasVoted)))
   ) && [v.name, v.unitName, v.mobileNo, v.voterId, v.rollId].some((value) => value?.toLowerCase().includes(needle)))
 
-  function select(voter: Voter) {
+  function select(voter: Voter, mode: Mode = "edit") {
     setSelectedId(voter.id)
     setDraft({
       name: voter.name, designation: voter.designation, unitName: voter.unitName,
       mobileNo: voter.mobileNo, status: voter.status, rollId: voter.rollId ?? "",
     })
-    setMode("edit")
+    setMode(mode)
     setInvite("")
     setFailure("")
     setFeedback("")
@@ -59,6 +59,26 @@ export default function AdminVotersPage() {
     setSelectedId(undefined)
     setInvite("")
     setFailure("")
+  }
+
+  async function approve() {
+    if (!selected) return
+    setBusy(true)
+    setFailure("")
+    try {
+      const { rollId } = await adminRequest<{ rollId: string }>("/api/admin/voters", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: selected.id, confirmEligibility: true }),
+      })
+      setData((previous) => previous && ({ ...previous, data: previous.data.map((record) =>
+        record.id === selected.id ? { ...record, status: "approved", rollId } : record) }))
+      dismiss()
+      setFeedback("Voter verified and approved.")
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : "Could not approve this voter.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -158,17 +178,26 @@ export default function AdminVotersPage() {
             <td><AdminStatus value={needsVerification(voter) ? "pending" : voter.status} /></td>
             <td className="text-sm text-stone-700">{voter.hasPasskey ? "Set up" : "Missing"}</td>
             <td className="hidden text-sm text-stone-700 sm:table-cell">{voter.hasVoted ? "Yes" : "No"}</td>
-            <td className="text-right"><button className="font-semibold text-[#782642] hover:underline" aria-label={`Manage ${voter.name}`} onClick={() => select(voter)}>Manage</button></td>
+            <td className="text-right"><div className="flex flex-wrap justify-end gap-2">
+              {needsVerification(voter) && <button className="font-semibold text-[#782642] hover:underline" aria-label={`Approve ${voter.name}`} onClick={() => select(voter, "approve")}>Approve</button>}
+              <button className="font-semibold text-[#782642] hover:underline" aria-label={`Manage ${voter.name}`} onClick={() => select(voter)}>Manage</button>
+            </div></td>
           </tr>)}</tbody>
         </table>
       </div> : <AdminEmpty title={voters.length ? "No voters match these filters" : "No voters yet"} />}
     </section>
-    {selected && draft && <AdminDialog title={mode === "remove" ? "Delete this voter?" : mode === "reset" ? "Reset voter passkeys?" : selected.name}
+    {selected && draft && <AdminDialog title={mode === "approve" ? `Approve ${selected.name}?` : mode === "remove" ? "Delete this voter?" : mode === "reset" ? "Reset voter passkeys?" : selected.name}
       description={selected.voterId} onClose={dismiss} busy={busy}>
       <div className="space-y-5">
         {failure && <AdminNotice error>{failure}</AdminNotice>}
         {feedback && <AdminNotice>{feedback}</AdminNotice>}
-        {mode !== "edit" ? <div className="space-y-4">
+        {mode === "approve" ? <div className="space-y-4">
+          <p className="text-sm text-stone-700">Confirm that this voter is eligible. Their electoral roll ID will be <strong className="break-all">{selected.rollId || selected.voterId}</strong>.</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button className="admin-button-secondary" disabled={busy} onClick={dismiss}>Cancel</button>
+            <button className="admin-button" disabled={busy} onClick={approve}>{busy ? "Working…" : "Confirm eligibility and approve"}</button>
+          </div>
+        </div> : mode !== "edit" ? <div className="space-y-4">
           {mode === "reset" && <p className="text-sm text-stone-700">This revokes the voter’s passkeys, active voting sessions, and previous setup links.</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button className="admin-button-secondary" disabled={busy} onClick={() => { setFailure(""); setMode("edit") }}>Cancel</button>
