@@ -205,6 +205,7 @@ export default function CastVoteForm() {
           <Input id="voterEmailCode" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
             maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} />
           <p className="break-all text-sm text-muted-foreground">Enter the code sent to {email}. It expires in 10 minutes.</p>
+          <p className="text-sm text-muted-foreground">Can’t find the email? Check your Spam or Junk folder. If it’s there, mark it as <strong>Not spam</strong> or <strong>Not junk</strong>.</p>
           <Button type="submit" disabled={isLoading}>{isLoading ? "Verifying…" : "Verify and continue to ballot"}</Button>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" disabled={isLoading} onClick={() => { setError(null); setStep("email") }}>Change email</Button>
