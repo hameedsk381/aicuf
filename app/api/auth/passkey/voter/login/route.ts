@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
     if (!updated) return NextResponse.json({ error: "Passkey changed. Sign in again." }, { status: 401 })
 
     const token = await new SignJWT({ id: voter.id, voterId: voter.voterId, version: voter.sessionVersion })
+      .setJti(randomBytes(16).toString("hex"))
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("24h")
       .sign(jwtSecret())

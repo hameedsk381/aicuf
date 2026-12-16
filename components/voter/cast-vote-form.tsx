@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser"
@@ -8,7 +8,10 @@ import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/brow
 export default function CastVoteForm() {
   const [voterId, setVoterId] = useState("")
   const [signedInVoterId, setSignedInVoterId] = useState("")
-  const [step, setStep] = useState<"id" | "vote" | "done">("id")
+  const [step, setStep] = useState<"id" | "email" | "code" | "vote" | "done">("id")
+  const [email, setEmail] = useState("")
+  const [code, setCode] = useState("")
+  const [resendAt, setResendAt] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [electionId, setElectionId] = useState<number>()
@@ -67,10 +70,37 @@ export default function CastVoteForm() {
         init[p.position] = null
       }
       setSelections(init)
-      setStep("vote")
+      setCode("")
+      setStep("email")
     } catch (e) {
       console.error("Passkey authentication error:", e)
       setError(e instanceof Error ? e.message : "Authentication failed")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  async function verifyEmail(action: "send" | "verify", event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+    if (isLoading) return
+    setIsLoading(true)
+    setError(null)
+    try {
+      const res = await fetch("/api/vote/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ electionId, action, ...(action === "send" ? { email } : { code }) }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 409) setStep("id")
+        throw new Error(data.message || "Email verification failed")
+      }
+      setCode("")
+      if (action === "send") setResendAt(Date.now() + 60000)
+      setStep(action === "send" ? "code" : "vote")
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Email verification failed")
     } finally {
       setIsLoading(false)
     }
@@ -89,6 +119,7 @@ export default function CastVoteForm() {
       const data = await res.json()
       if (!res.ok) {
         if (res.status === 401 || res.status === 409) setStep("id")
+        if (data.code === "EMAIL_VERIFICATION_REQUIRED") setStep("email")
         throw new Error(data.message || "Failed to cast vote")
       }
       setStep("done")
@@ -158,6 +189,31 @@ export default function CastVoteForm() {
             {isLoading ? "Authenticating..." : "Authenticate and Continue"}
           </Button>
         </>
+      )}
+      {step === "email" && (
+        <form className="grid gap-3" onSubmit={(event) => verifyEmail("send", event)}>
+          <label htmlFor="voterEmail" className="text-sm font-medium">Email address</label>
+          <Input id="voterEmail" type="email" autoComplete="email" required maxLength={254} value={email}
+            onChange={(event) => setEmail(event.target.value)} />
+          <p className="text-sm text-muted-foreground">We’ll email you a six-digit code to unlock your ballot.</p>
+          <Button type="submit" disabled={isLoading}>{isLoading ? "Sending…" : "Send verification code"}</Button>
+        </form>
+      )}
+      {step === "code" && (
+        <form className="grid gap-3" onSubmit={(event) => verifyEmail("verify", event)}>
+          <label htmlFor="voterEmailCode" className="text-sm font-medium">Verification code</label>
+          <Input id="voterEmailCode" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
+            maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} />
+          <p className="break-all text-sm text-muted-foreground">Enter the code sent to {email}. It expires in 10 minutes.</p>
+          <Button type="submit" disabled={isLoading}>{isLoading ? "Verifying…" : "Verify and continue to ballot"}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={isLoading} onClick={() => { setError(null); setStep("email") }}>Change email</Button>
+            <Button type="button" variant="outline" disabled={isLoading} onClick={() => {
+              if (Date.now() < resendAt) setError("Wait one minute before requesting another code.")
+              else void verifyEmail("send")
+            }}>Resend code</Button>
+          </div>
+        </form>
       )}
       {step === "vote" && (
         <>

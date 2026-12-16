@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
+import { createHash, createHmac } from "node:crypto"
 import { SignJWT } from "jose/jwt/sign"
 
 const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
@@ -135,6 +136,20 @@ assert.equal(options.electionId, electionId)
 assert.deepEqual(options.positions.map(({ position }) => position), ["President"])
 await request("/api/admin/nominations", { cookie: admin, method: "PATCH", body: { id: candidate.id, status: "rejected" }, status: 409 })
 await request("/api/nomination", { body: form, status: 409 })
+
+await request("/api/vote/cast", { cookie: voter, body: ballot, status: 403 })
+const tokenDigest = createHash("sha256").update(voter.slice("voterToken=".length)).digest("hex")
+const emailScope = `voter-email:${electionId}:${tokenDigest}`
+const emailCode = "012345"
+const emailDigest = createHmac("sha256", secret).update(`${emailScope}:${emailCode}`).digest("hex")
+execFileSync("docker", ["compose", ...fixtures.slice(0, -1), "redis", "redis-cli", "HSET",
+  `${emailScope}:challenge`, "digest", emailDigest, "attempts", "0"])
+const verifyEmail = (code, status = 200) => request("/api/vote/email", {
+  cookie: voter, body: { action: "verify", electionId, code }, status,
+})
+await verifyEmail("999999", 400)
+await verifyEmail(emailCode)
+await verifyEmail(emailCode, 400)
 
 const votes = await Promise.all([1, 2].map(() => fetch(`${base}/api/vote/cast`, {
   method: "POST",
