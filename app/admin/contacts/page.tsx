@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { ArrowUpRight, Download } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { Download, Mail } from "lucide-react"
 import { AdminDialog, AdminEmpty, AdminFilter, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
 import { adminDate, adminRequest, downloadAdminCsv, useAdminData } from "@/components/admin/admin-data"
 
@@ -18,6 +18,7 @@ export default function ContactsPage() {
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState("")
   const [failure, setFailure] = useState("")
+  const [draft, setDraft] = useState<{ to: string; subject: string; text: string }>()
   const contacts = data?.data ?? []
   const selected = contacts.find(({ id }) => id === selectedId)
   const needle = query.trim().toLowerCase()
@@ -55,13 +56,44 @@ export default function ContactsPage() {
     setFailure("")
   }
 
+  function compose(contact?: Contact) {
+    setFailure("")
+    setFeedback("")
+    setDraft({ to: contact?.email ?? "", subject: contact ? `Re: ${contact.subject}`.slice(0, 255) : "", text: "" })
+  }
+
+  function closeDraft() {
+    setDraft(undefined)
+    setFailure("")
+  }
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!draft || busy) return
+    setBusy(true)
+    setFailure("")
+    try {
+      await adminRequest("/api/admin/contacts", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft),
+      })
+      closeDraft()
+      setFeedback("Email accepted by the SMTP relay.")
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : "Could not send email.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <AdminPage title="Messages" description="Read and reply to messages from the public contact form."
-    action={<button className="admin-button-secondary" disabled={!contacts.length}
+    action={<div className="flex flex-wrap gap-2"><button className="admin-button" onClick={() => compose()}>
+      <Mail className="h-4 w-4" aria-hidden="true" /> Compose email
+    </button><button className="admin-button-secondary" disabled={!contacts.length}
       onClick={() => downloadAdminCsv("contacts", ["Name", "Email", "Subject", "Message", "Status", "Date"],
         contacts.map(({ name, email, subject, message, status, createdAt }) =>
           [name, email, subject, message, status, adminDate(createdAt)]))}>
       <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
-    </button>}>
+    </button></div>}>
     {feedback && !selected && <AdminNotice>{feedback}</AdminNotice>}
     <section className="admin-card overflow-hidden" aria-label="Contact inbox">
       <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 p-4 sm:p-5">
@@ -84,7 +116,7 @@ export default function ContactsPage() {
         </li>)}
       </ul> : <AdminEmpty title={contacts.length ? "No messages match these filters" : "No messages yet"} />}
     </section>
-    {selected && <AdminDialog title={confirmDelete ? "Delete this message?" : selected.subject}
+    {selected && !draft && <AdminDialog title={confirmDelete ? "Delete this message?" : selected.subject}
       description={`${selected.name} · ${adminDate(selected.createdAt)}`} onClose={dismiss} busy={busy}>
       <div className="space-y-4">
         {failure && <AdminNotice error>{failure}</AdminNotice>}
@@ -95,9 +127,7 @@ export default function ContactsPage() {
         </div> : <>
           <p className="whitespace-pre-wrap break-words text-sm leading-6 text-stone-800">{selected.message}</p>
           <div className="flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4">
-            <a className="admin-button" href={`mailto:${encodeURIComponent(selected.email)}?subject=${encodeURIComponent("Re: " + selected.subject)}`}>
-              Reply <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </a>
+            <button className="admin-button" onClick={() => compose(selected)}>Reply by email</button>
             <button className="admin-button-secondary" disabled={busy} onClick={() => update(selected, selected.status === "read" ? "unread" : "read")}>
               Mark as {selected.status === "read" ? "unread" : "read"}
             </button>
@@ -106,6 +136,26 @@ export default function ContactsPage() {
           </div>
         </>}
       </div>
+    </AdminDialog>}
+    {draft && <AdminDialog title={selected ? "Reply by email" : "Compose email"} onClose={closeDraft} busy={busy}>
+      <form className="space-y-4" onSubmit={send}>
+        {failure && <AdminNotice error>{failure}</AdminNotice>}
+        <fieldset disabled={busy} className="space-y-4">
+          <label className="grid gap-1.5 text-sm font-medium">To
+            <input className="admin-field" type="email" required maxLength={254} value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">Subject
+            <input className="admin-field" required maxLength={255} value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} />
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">Message
+            <textarea className="admin-field resize-y" required rows={8} maxLength={10000} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="admin-button-secondary" onClick={closeDraft}>Cancel</button>
+            <button type="submit" className="admin-button">{busy ? "Sending…" : "Send email"}</button>
+          </div>
+        </fieldset>
+      </form>
     </AdminDialog>}
   </AdminPage>
 }

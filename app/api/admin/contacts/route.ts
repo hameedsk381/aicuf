@@ -3,6 +3,29 @@ import { NextRequest, NextResponse } from "next/server"
 import { db, schema } from "@/lib/db"
 import { recordAdminAction } from "@/lib/audit"
 import { desc, eq } from "drizzle-orm"
+import { z } from "zod"
+import { sendEmail } from "@/lib/email"
+
+const emailDraft = z.object({
+  to: z.email().max(254),
+  subject: z.string().trim().min(1).max(255).regex(/^[^\r\n]+$/),
+  text: z.string().trim().min(1).max(10000),
+})
+
+export async function POST(request: NextRequest) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
+  const parsed = emailDraft.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ message: "Enter a valid recipient, subject, and message." }, { status: 400 })
+  if (!await sendEmail(parsed.data)) {
+    return NextResponse.json({ message: "The SMTP relay did not confirm acceptance. Check the mail configuration and relay logs." }, { status: 502 })
+  }
+
+  await recordAdminAction("Sent email", `${parsed.data.to} · ${parsed.data.subject}`)
+    .catch((error) => console.error("Could not record email in the activity log", error))
+  return NextResponse.json({ success: true })
+}
 
 export async function GET() {
   const denied = await requireAdmin()

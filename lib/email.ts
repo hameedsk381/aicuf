@@ -1,11 +1,10 @@
 import nodemailer from "nodemailer"
 import { logger } from "./logger"
 
-interface EmailOptions {
+type EmailOptions = {
   to: string
   subject: string
-  html: string
-}
+} & ({ html: string } | { text: string })
 
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
   const host = process.env.SMTP_HOST?.trim()
