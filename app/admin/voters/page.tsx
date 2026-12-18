@@ -1,10 +1,10 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { Copy, KeyRound } from "lucide-react"
+import { Copy, Download, KeyRound } from "lucide-react"
 import type { voters as voterTable } from "@/lib/db/schema"
 import { AdminDialog, AdminEmpty, AdminFilter, AdminLoading, AdminNotice, AdminPage, AdminSearch, AdminStatus } from "@/components/admin/admin-ui"
-import { adminRequest, useAdminData } from "@/components/admin/admin-data"
+import { adminDate, adminRequest, downloadAdminCsv, useAdminData } from "@/components/admin/admin-data"
 
 type Voter = typeof voterTable.$inferSelect & { hasPasskey: boolean; hasVoted: boolean }
 type Draft = Pick<Voter, "name" | "designation" | "unitName" | "mobileNo" | "status"> & { rollId: string }
@@ -159,7 +159,29 @@ export default function AdminVotersPage() {
     }
   }
 
-  return <AdminPage title="Voter roll" description="Check electoral-roll IDs, approve voters, and manage passkey access.">
+  function exportRoll() {
+    downloadAdminCsv(
+      "electoral-roll",
+      ["Voter ID", "Verified roll ID", "Name", "Designation", "Unit", "Mobile", "Status", "Passkey", "Voted", "Registered"],
+      visible.map((v) => [
+        v.voterId,
+        v.rollId ?? "",
+        v.name,
+        v.designation,
+        v.unitName,
+        v.mobileNo,
+        needsVerification(v) ? "pending" : v.status,
+        v.hasPasskey ? "Set up" : "Missing",
+        v.hasVoted ? "Yes" : "No",
+        adminDate(String(v.createdAt)),
+      ]),
+    )
+  }
+
+  return <AdminPage title="Voter roll" description="Check electoral-roll IDs, approve voters, and manage passkey access."
+    action={<button className="admin-button-secondary" disabled={!visible.length} onClick={exportRoll}>
+      <Download className="h-4 w-4" aria-hidden="true" /> Download electoral roll
+    </button>}>
     {feedback && !selected && <AdminNotice>{feedback}</AdminNotice>}
     <section className="admin-card overflow-hidden" aria-label="Voters">
       <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 p-4 sm:p-5">
