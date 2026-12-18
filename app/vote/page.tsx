@@ -17,7 +17,7 @@ export default async function VotePage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <PageHeader title="Cast Your Vote" description="Enter your voter ID or roll ID, sign in with your passkey, then verify your email to open the ballot." bgClass="bg-blue-50" />
+      <PageHeader title="Cast Your Vote" description="Enter your voter ID or roll ID and sign in with your passkey to open the ballot (email verification is optional)." bgClass="bg-blue-50" />
       <main id="main-content" tabIndex={-1} className="site-container flex-1 py-6 sm:py-9 lg:py-12">
         <div className="max-w-xl mx-auto border border-primary/10 bg-white site-card-padding shadow-sm">
           {schedule && <p className="mb-4 text-sm text-muted-foreground">Voting window · {schedule}</p>}

@@ -192,11 +192,16 @@ export default function CastVoteForm() {
       )}
       {step === "email" && (
         <form className="grid gap-3" onSubmit={(event) => verifyEmail("send", event)}>
-          <label htmlFor="voterEmail" className="text-sm font-medium">Email address</label>
+          <label htmlFor="voterEmail" className="text-sm font-medium">Email address (optional)</label>
           <Input id="voterEmail" type="email" autoComplete="email" required maxLength={254} value={email}
             onChange={(event) => setEmail(event.target.value)} />
-          <p className="text-sm text-muted-foreground">We’ll email you a six-digit code to unlock your ballot.</p>
-          <Button type="submit" disabled={isLoading}>{isLoading ? "Sending…" : "Send verification code"}</Button>
+          <p className="text-sm text-muted-foreground">Optionally verify your email with a six-digit code, or skip straight to the ballot.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={isLoading}>{isLoading ? "Sending…" : "Send verification code"}</Button>
+            <Button type="button" variant="outline" disabled={isLoading} onClick={() => { setError(null); setStep("vote") }}>
+              Skip and continue to ballot
+            </Button>
+          </div>
         </form>
       )}
       {step === "code" && (
@@ -213,6 +218,9 @@ export default function CastVoteForm() {
               if (Date.now() < resendAt) setError("Wait one minute before requesting another code.")
               else void verifyEmail("send")
             }}>Resend code</Button>
+            <Button type="button" variant="outline" disabled={isLoading} onClick={() => { setError(null); setStep("vote") }}>
+              Skip to ballot
+            </Button>
           </div>
         </form>
       )}

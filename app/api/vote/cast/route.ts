@@ -4,8 +4,6 @@ import { z } from "zod"
 import { db, schema } from "@/lib/db"
 import { getCurrentElection, votingIsOpen } from "@/lib/election"
 import { readSession } from "@/lib/session"
-import { redis } from "@/lib/redis"
-import { voterEmailScope } from "@/lib/voter-email-verification"
 
 const ballotSchema = z.object({
   electionId: z.number().int().positive(),
@@ -47,9 +45,6 @@ export async function POST(request: NextRequest) {
       if (!voter || voter.status !== "approved") return failure("Voter is not approved to vote", 403)
       if (voter.voterId !== voterId || voter.sessionVersion !== (session.version ?? 0)) {
         return failure("Your voting session has expired. Sign in again.", 401)
-      }
-      if (!await redis.get(`${voterEmailScope(token, electionId)}:verified`)) {
-        return NextResponse.json({ success: false, code: "EMAIL_VERIFICATION_REQUIRED", message: "Verify your email before casting your ballot." }, { status: 403 })
       }
 
       const approved = await tx.select().from(schema.nominations)
