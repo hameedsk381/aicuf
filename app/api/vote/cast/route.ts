@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       }
       const [voter] = await tx.select().from(schema.voters)
         .where(eq(schema.voters.id, voterDbId)).for("share")
-      if (!voter || voter.status !== "approved" || !voter.rollId) return failure("Voter is not on the verified roll", 403)
+      if (!voter || voter.status !== "approved") return failure("Voter is not approved to vote", 403)
       if (voter.voterId !== voterId || voter.sessionVersion !== (session.version ?? 0)) {
         return failure("Your voting session has expired. Sign in again.", 401)
       }

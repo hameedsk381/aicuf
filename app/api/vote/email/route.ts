@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       return failure("Voting is closed.", 409)
     }
     const [voter] = await db.select().from(schema.voters).where(eq(schema.voters.id, session.id))
-    if (!voter || voter.voterId !== session.voterId || voter.sessionVersion !== (session.version ?? 0) || voter.status !== "approved" || !voter.rollId) {
+    if (!voter || voter.voterId !== session.voterId || voter.sessionVersion !== (session.version ?? 0) || voter.status !== "approved") {
       return failure("Your voting session has expired. Sign in again.", 401)
     }
 
@@ -62,14 +62,18 @@ export async function POST(request: NextRequest) {
       return verified === 1 ? NextResponse.json({ success: true }) : failure("That code is incorrect or expired. Request a new code if needed.", 400)
     }
 
-    if (!await redis.set(`voter-email-cooldown:${voter.id}`, "1", "EX", 60, "NX")) {
+    const cooldownKey = `voter-email-cooldown:${voter.id}`
+    if (!await redis.set(cooldownKey, "1", "EX", 60, "NX")) {
       return failure("Wait one minute before requesting another code.", 429)
     }
     const recipientDigest = createHash("sha256").update(action.email.toLowerCase()).digest("hex")
     const limit = { interval: 3600000, maxRequests: 5 }
     const voterLimit = await checkRateLimit(`voter-email:voter:${voter.id}`, limit)
     const recipientLimit = await checkRateLimit(`voter-email:recipient:${recipientDigest}`, limit)
-    if (!voterLimit.success || !recipientLimit.success) return failure("Too many code requests. Try again later.", 429)
+    if (!voterLimit.success || !recipientLimit.success) {
+      await redis.del(cooldownKey)
+      return failure("Too many code requests. Try again later.", 429)
+    }
 
     const code = String(randomInt(0, 1000000)).padStart(6, "0")
     const sent = await sendEmail({
@@ -77,7 +81,10 @@ export async function POST(request: NextRequest) {
       subject: "Your APTSAICUF voting verification code",
       text: `Your voting verification code is ${code}. It expires in 10 minutes. If you did not request it, you can ignore this email.`,
     })
-    if (!sent) return failure("Could not send a verification code. Please try again shortly.", 503)
+    if (!sent) {
+      await redis.del(cooldownKey)
+      return failure("Could not send a verification code. Please try again shortly.", 503)
+    }
 
     await redis.eval(`
       redis.call('HSET', KEYS[1], 'digest', ARGV[1], 'attempts', 0)

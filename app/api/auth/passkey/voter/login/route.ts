@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { NextRequest, NextResponse } from "next/server"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, or, sql } from "drizzle-orm"
 import { SignJWT } from "jose/jwt/sign"
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server"
 import { db, schema } from "@/lib/db"
@@ -28,9 +28,14 @@ export async function POST(request: NextRequest) {
     if (!identifier || identifier.length > 255) {
       return NextResponse.json({ error: "Valid voter ID or roll ID required" }, { status: 400 })
     }
-    const voter = await db.query.voters.findFirst({ where: eq(schema.voters.voterId, identifier) })
-      ?? await db.query.voters.findFirst({ where: eq(schema.voters.rollId, identifier) })
-    if (!voter || voter.status !== "approved" || !voter.rollId) {
+    const [voter] = await db.select().from(schema.voters).where(or(
+      sql`upper(trim(${schema.voters.voterId})) = ${identifier}`,
+      sql`upper(trim(${schema.voters.rollId})) = ${identifier}`,
+    )).limit(1)
+    if (!voter) {
+      return NextResponse.json({ error: "Voter ID or roll ID not found" }, { status: 404 })
+    }
+    if (voter.status !== "approved") {
       return NextResponse.json({ error: "Voter is not approved to vote" }, { status: 403 })
     }
 
@@ -100,7 +105,7 @@ export async function POST(request: NextRequest) {
     }
     const updated = await db.transaction(async (tx) => {
       const [current] = await tx.select().from(schema.voters).where(eq(schema.voters.id, voter.id)).for("update")
-      if (!current || current.status !== "approved" || !current.rollId || current.sessionVersion !== voter.sessionVersion) return false
+      if (!current || current.status !== "approved" || current.sessionVersion !== voter.sessionVersion) return false
       const [credential] = await tx.update(schema.voterPasskeyCredentials).set({ counter: verification.authenticationInfo.newCounter })
         .where(and(eq(schema.voterPasskeyCredentials.id, stored.id), eq(schema.voterPasskeyCredentials.counter, stored.counter)))
         .returning({ id: schema.voterPasskeyCredentials.id })

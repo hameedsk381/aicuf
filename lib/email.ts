@@ -8,13 +8,16 @@ type EmailOptions = {
 
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
   const host = process.env.SMTP_HOST?.trim()
-  if (!host) return false
+  if (!host) {
+    logger.warn("SMTP_HOST is not configured; skipping email delivery")
+    return false
+  }
 
   const from = process.env.EMAIL_FROM?.trim()
-  const user = process.env.SMTP_USER
-  const pass = process.env.SMTP_PASSWORD
-  const port = Number(process.env.SMTP_PORT || "587")
-  const secureSetting = process.env.SMTP_SECURE?.trim()
+  const user = process.env.SMTP_USER?.trim()
+  const pass = process.env.SMTP_PASSWORD?.trim()
+  const port = Number(process.env.SMTP_PORT?.trim() || "587")
+  const secureSetting = process.env.SMTP_SECURE?.trim().toLowerCase()
   if (!from || Boolean(user) !== Boolean(pass) || !Number.isInteger(port) || port < 1 || port > 65535 ||
       (secureSetting && secureSetting !== "true" && secureSetting !== "false")) {
     logger.warn("SMTP configuration is incomplete or invalid")
@@ -27,12 +30,11 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
       host,
       port,
       secure,
-      requireTLS: !secure,
       auth: user && pass ? { user, pass } : undefined,
-      dnsTimeout: 5000,
-      connectionTimeout: 5000,
-      greetingTimeout: 5000,
-      socketTimeout: 5000,
+      dnsTimeout: 10000,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 10000,
     })
     const result = await transport.sendMail({ from, ...options })
     return result.accepted.length > 0
