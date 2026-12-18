@@ -1,5 +1,71 @@
+import { resolve4, resolve6, resolveMx } from "node:dns/promises"
 import nodemailer from "nodemailer"
 import { logger } from "./logger"
+
+const DOMAIN_TYPOS: Record<string, string> = {
+  "gmail.con": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gnail.com": "gmail.com",
+  "gmal.com": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "gmail.om": "gmail.com",
+  "yahoo.con": "yahoo.com",
+  "yaho.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "yhoo.com": "yahoo.com",
+  "hotmail.con": "hotmail.com",
+  "hotmal.com": "hotmail.com",
+  "hotmial.com": "hotmail.com",
+  "outlook.con": "outlook.com",
+  "outlok.com": "outlook.com",
+  "outllok.com": "outlook.com",
+  "icloud.con": "icloud.com",
+  "icoud.com": "icloud.com",
+  "proton.con": "proton.me",
+  "protonmail.con": "protonmail.com",
+}
+
+export async function validateEmailDeliverability(email: string): Promise<string | null> {
+  const at = email.lastIndexOf("@")
+  if (at < 1) return "Enter a valid email address."
+  const domain = email.slice(at + 1).trim().toLowerCase()
+  if (!domain || !domain.includes(".") || domain.endsWith(".")) {
+    return "Enter a valid email domain."
+  }
+
+  const suggestion = DOMAIN_TYPOS[domain] ?? (domain.endsWith(".con") ? `${domain.slice(0, -4)}.com` : undefined)
+  if (suggestion) {
+    return `Check your email domain: "${domain}" looks like a typo. Did you mean "${suggestion}"?`
+  }
+
+  try {
+    const mx = await resolveMx(domain)
+    if (mx.length === 1 && !mx[0].exchange) {
+      return `The email domain "${domain}" does not accept mail.`
+    }
+    if (mx.length > 0) return null
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === "ENOTFOUND") {
+      return `The email domain "${domain}" does not exist. Please check your email address.`
+    }
+    if (code !== "ENODATA") return null
+  }
+
+  try {
+    const [v4, v6] = await Promise.allSettled([resolve4(domain), resolve6(domain)])
+    const hasAddress = (v4.status === "fulfilled" && v4.value.length > 0) ||
+      (v6.status === "fulfilled" && v6.value.length > 0)
+    if (!hasAddress) {
+      return `The email domain "${domain}" cannot receive mail. Please check your email address.`
+    }
+  } catch {
+    return null
+  }
+  return null
+}
 
 type EmailOptions = {
   to: string

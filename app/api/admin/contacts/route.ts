@@ -4,7 +4,7 @@ import { db, schema } from "@/lib/db"
 import { recordAdminAction } from "@/lib/audit"
 import { desc, eq } from "drizzle-orm"
 import { z } from "zod"
-import { sendEmail } from "@/lib/email"
+import { sendEmail, validateEmailDeliverability } from "@/lib/email"
 
 const emailDraft = z.object({
   to: z.email().max(254),
@@ -18,6 +18,8 @@ export async function POST(request: NextRequest) {
 
   const parsed = emailDraft.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ message: "Enter a valid recipient, subject, and message." }, { status: 400 })
+  const invalidEmail = await validateEmailDeliverability(parsed.data.to)
+  if (invalidEmail) return NextResponse.json({ message: invalidEmail }, { status: 400 })
   if (!await sendEmail(parsed.data)) {
     return NextResponse.json({ message: "The SMTP relay did not confirm acceptance. Check the mail configuration and relay logs." }, { status: 502 })
   }

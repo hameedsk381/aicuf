@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { db, schema } from "@/lib/db"
 import { getCurrentElection, votingIsOpen } from "@/lib/election"
-import { sendEmail } from "@/lib/email"
+import { sendEmail, validateEmailDeliverability } from "@/lib/email"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { getRedisClient } from "@/lib/redis"
 import { jwtSecret, readSession } from "@/lib/session"
@@ -61,6 +61,9 @@ export async function POST(request: NextRequest) {
       const verified = await redis.eval(verifyCode, 2, challengeKey, verifiedKey, digest(action.code))
       return verified === 1 ? NextResponse.json({ success: true }) : failure("That code is incorrect or expired. Request a new code if needed.", 400)
     }
+
+    const invalidEmail = await validateEmailDeliverability(action.email)
+    if (invalidEmail) return failure(invalidEmail, 400)
 
     const cooldownKey = `voter-email-cooldown:${voter.id}`
     if (!await redis.set(cooldownKey, "1", "EX", 60, "NX")) {
