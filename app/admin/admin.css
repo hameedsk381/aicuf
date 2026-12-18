@@ -36,3 +36,16 @@
 .admin-dialog::backdrop {
   background: rgb(31 21 27 / 58%);
 }
+
+@media print {
+  .admin-surface {
+    background: #ffffff;
+  }
+  .admin-card {
+    box-shadow: none;
+    border-color: #d6d3d1;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+  }
+}

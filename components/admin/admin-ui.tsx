@@ -8,7 +8,7 @@ export function AdminPage({ title, description, action, children }: {
   title: string; description?: string; action?: ReactNode; children: ReactNode
 }) {
   return <section className="space-y-6">
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
       <div>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-[#321e28] sm:text-[2rem]">{title}</h1>
         {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">{description}</p>}

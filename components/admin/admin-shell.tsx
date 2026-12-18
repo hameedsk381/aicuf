@@ -86,8 +86,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   if (pathname === "/admin/login") return children
 
   return (
-    <div className="admin-surface lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto bg-[#351b2a] px-4 py-5 lg:flex">
+    <div className="admin-surface lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] print:block print:bg-white">
+      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto bg-[#351b2a] px-4 py-5 lg:flex print:hidden">
         <Brand />
         <div className="mt-8 grow"><Navigation pathname={pathname} /></div>
         <Link href="/" className="mt-6 flex items-center justify-between rounded-[10px] border border-white/15 px-3 py-2.5 text-sm text-[#eadce2] hover:bg-white/10">
@@ -95,7 +95,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </Link>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 border-b border-stone-200 bg-white">
+        <header className="sticky top-0 z-20 border-b border-stone-200 bg-white print:hidden">
           <div className="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-7 xl:px-10">
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" id="admin-menu-toggle" aria-label={menuOpen ? "Close navigation" : "Open navigation"}
@@ -116,7 +116,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[92rem] px-4 py-6 sm:px-7 sm:py-8 xl:px-10">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[92rem] px-4 py-6 sm:px-7 sm:py-8 xl:px-10 print:max-w-none print:p-0">
           {error && <p role="alert" className="mb-5 rounded-[10px] border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           {children}
         </main>

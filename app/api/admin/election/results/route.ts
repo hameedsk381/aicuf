@@ -48,10 +48,12 @@ export async function GET(request: NextRequest) {
       for (const { nominationId, total } of totals) {
         if (nominationId !== null && !candidateIds.has(nominationId)) unresolvedSelections += total
       }
+      const [{ eligibleVoters }] = await tx.select({ eligibleVoters: count() }).from(schema.voters)
+        .where(eq(schema.voters.status, "approved"))
       const unopposedPositions = Object.entries(results)
         .filter(([, candidates]) => candidates.length === 1 && candidates[0].approved)
         .map(([position]) => position)
-      return NextResponse.json({ success: true, election, sealed: false, ballotsCast, results, unopposedPositions, unresolvedSelections, legacyChoices })
+      return NextResponse.json({ success: true, election, sealed: false, ballotsCast, eligibleVoters, results, unopposedPositions, unresolvedSelections, legacyChoices })
     }, { isolationLevel: "repeatable read" })
   } catch (error) {
     console.error("Election results failed", error)
